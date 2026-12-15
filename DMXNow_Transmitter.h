@@ -28,6 +28,11 @@ class DMXNow_Transmitter
 
     void begin(uint8_t channel, uint16_t universe, void (*transmitCallback)() = nullptr);
 
+    // Move to another WiFi channel (1-14) after begin(), e.g. after a configuration change.
+    // Receivers must be on the same channel. Returns false before begin(), for an invalid
+    // channel, or if the WiFi driver refuses it.
+    bool setChannel(uint8_t channel);
+
     const uint8_t getValue(unsigned int address) const { return (dmxNowPacket.payload[address]); };
     const void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { memcpy(buffer, &dmxNowPacket.payload[startAddress], length); };
 
