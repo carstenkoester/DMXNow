@@ -8,6 +8,7 @@
 #include <esp_task_wdt.h>
 
 #include "WiFi.h"
+#include "esp_wifi.h"
 
 /*
  * Static members
@@ -60,6 +61,11 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
   Serial.printf("  Mode: STA\n");
   Serial.printf("  MAC Address: %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   Serial.printf("  Channel: %d\n", wifiChannel);
+
+  // Disable WiFi modem sleep. With the Arduino default (modem sleep on), ESP-NOW frames are
+  // held until the radio wakes: on the bench this delayed ~25-40% of packets by 0-32 ms and
+  // spread the 250 ms keepalive interval to 216-284 ms. The receiver already does this.
+  esp_wifi_set_ps(WIFI_PS_NONE);
 
   // Register the broadcast peer
   _peer = new ESP_NOW_Broadcast_Peer_Class(wifiChannel, WIFI_IF_STA, NULL);
@@ -162,9 +168,13 @@ void DMXNow_Transmitter::_startDMXTransmitThread(void* _this)
 
 void DMXNow_Transmitter::_dmxTransmitLoop()
 {
+  // Keepalive: resend the current buffer if nothing was sent for 250 ms. Sleep one tick per
+  // iteration instead of spinning: the task runs at priority 0 on core 0 and a busy loop
+  // there starves IDLE0 (no idle-task watchdog feed, no light sleep, wasted power).
   while (true) {
     if (millis() >= _txMillis + 250) {
       _transmit(false);
     }
+    vTaskDelay(1);
   }
 }
