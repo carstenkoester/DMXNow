@@ -32,38 +32,28 @@ void DMXNow_Receiver::ESP_NOW_Peer_Class::onReceive(const uint8_t *data, size_t 
 {
   // debugDumpPacket("DMXNOW RX", data, len);
 
-  dmxnow_packet_t* dmxnow;
-  dmxnow = (dmxnow_packet_t *) data;
-
-  if (dmxnow->magic.magic != dmxnow_magic.magic) {
-    // Invalid magic number, ignore
-    _rxInvalid++;
-    return;
-  }
-  if (dmxnow->version != 1) {
-    // Invalid version, ignore
-    _rxInvalid++;
-    return;
-  }
-  if (dmxnow->length > (len - DMXNOW_HEADER_SIZE)) {
-    // Packet payload size exceeds outer packet size, ignore
-    _rxInvalid++;
-    return;
-  }
-  if (dmxnow->universe != dmxUniverse) {
+  // Header, length, range and start code checks live in DMXNow_Packet.h (unit tested).
+  dmxnow_header_t hdr;
+  dmxnow_check_t check = dmxnow_check_packet(data, len, dmxUniverse, &hdr);
+  if (check == dmxnow_check_t::WRONG_UNIVERSE) {
     // Packet received on a different universe
     _rxWrongUniverse++;
     return;
   }
+  if (check != dmxnow_check_t::OK) {
+    // Not DMXNow, malformed, or not level data: ignore
+    _rxInvalid++;
+    return;
+  }
 
-  if (dmxnow->sequence != _expected_sequence) {
+  if (hdr.sequence != _expected_sequence) {
     _rxSeqErrors++;
-    if (dmxnow->sequence < _expected_sequence) {
-      Serial.printf("exp %d got %d delta %d\n",  _expected_sequence, dmxnow->sequence, dmxnow->sequence - _expected_sequence);
+    if (hdr.sequence < _expected_sequence) {
+      Serial.printf("exp %d got %d delta %d\n",  _expected_sequence, hdr.sequence, hdr.sequence - _expected_sequence);
     }
   }
 
-  memcpy(_dmxBuffer+dmxnow->offset, dmxnow->payload+1, dmxnow->length-1);
+  dmxnow_apply_packet(_dmxBuffer, data, &hdr);
 
   // Housekeeping: Invoke callback function, reset WDT, increment statistics
   if (_receiveCallback) {
@@ -71,7 +61,7 @@ void DMXNow_Receiver::ESP_NOW_Peer_Class::onReceive(const uint8_t *data, size_t 
   }
   esp_task_wdt_reset_user(wdt_handle);
   _rxCount++;
-  _expected_sequence = dmxnow->sequence + 1;
+  _expected_sequence = hdr.sequence + 1;
 }
 
 bool DMXNow_Receiver::ESP_NOW_Peer_Class::add_peer()
