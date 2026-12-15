@@ -3,6 +3,7 @@
 
 #include "Arduino.h"
 #include "DMXNow.h"
+#include "DMXNow_Slots.h"
 #include "ESP32_NOW.h"
 
 #include <esp_task_wdt.h>
@@ -31,8 +32,9 @@ class DMXNow_Receiver
 
     void begin(uint8_t channel, uint16_t universe, void (*receiveCallback)());
 
-    uint8_t getValue(unsigned int address) const { return (dmxBuffer[address-1]); };
-    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { memcpy(buffer, &dmxBuffer[startAddress-1], length); };
+    // DMX addresses are 1..512. Addresses outside that range read as 0.
+    uint8_t getValue(unsigned int address) const { return dmxnow_get_slot(dmxBuffer, address); };
+    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { dmxnow_get_slots(dmxBuffer, startAddress, length, buffer); };
 
     const bool isLocked() const { return((_peer != nullptr) && (_rxCount > 3)); }; // Wait for at least three valid packets before declaring victory
     const unsigned char* getXmtr() const { return (_peer ? _peer->addr() : (const unsigned char*) &INVALID_MAC); };
