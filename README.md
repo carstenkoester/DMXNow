@@ -85,6 +85,13 @@ For a full buffer transmission, this value would be zero.
 The number of bytes of DMX payload. The maximum size is 513 bytes for a full buffer of start code followed by 512 DMX slots.
 
 
+### PHY rate
+
+The transmitter sends at 802.11b 11 Mbps by default (`DMXNow_Transmitter::setPhyRate()` changes
+it; call it before or after `begin()`). Receivers accept any rate. Measured on a busy 2.4 GHz
+channel, OFDM rates (802.11g, HT) lost about 2-3% of packets and the 802.11b rates 0-0.7%.
+A full-universe packet takes ~0.52 ms of air at 11 Mbps (HT20 MCS1 SGI: ~0.35 ms).
+
 ### Receiver
 
 A receiver shall discard a received packet if:

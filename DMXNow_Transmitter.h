@@ -34,6 +34,10 @@ class DMXNow_Transmitter
     bool setValue(unsigned int address, unsigned char value);                     // Return true if changed
     bool setValues(unsigned int startAddress, unsigned int length, void* buffer); // Return true if changed
 
+    // PHY rate for transmissions (default 802.11b 11 Mbps, see DMXNow.cpp). Can be called before
+    // or after begin(). Returns false if ESP-NOW rejects the rate.
+    bool setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate);
+
     const unsigned int txCount() const { return (_txCount); };
     const unsigned int txFail() const { return (_txFail); };
 
