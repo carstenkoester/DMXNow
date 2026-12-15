@@ -97,6 +97,11 @@ A receiver shall discard a received packet if:
 
 - The reserved fields are anything other than 0x00.
 
+The library's receiver (`dmxnow_check_packet()` in `DMXNow_Packet.h`) also discards a packet
+that is shorter than the 16-byte header, has a type other than 0x00, has reserved flag bits
+set, has a length of 0 or longer than the bytes received, has offset + length beyond 513
+(start code + 512 slots), or, at offset 0, a start code other than 0x00 (null start code).
+
 
 ## References
 
