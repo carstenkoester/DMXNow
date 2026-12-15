@@ -168,9 +168,13 @@ void DMXNow_Transmitter::_startDMXTransmitThread(void* _this)
 
 void DMXNow_Transmitter::_dmxTransmitLoop()
 {
+  // Keepalive: resend the current buffer if nothing was sent for 250 ms. Sleep one tick per
+  // iteration instead of spinning: the task runs at priority 0 on core 0 and a busy loop
+  // there starves IDLE0 (no idle-task watchdog feed, no light sleep, wasted power).
   while (true) {
     if (millis() >= _txMillis + 250) {
       _transmit(false);
     }
+    vTaskDelay(1);
   }
 }
