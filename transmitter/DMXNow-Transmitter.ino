@@ -6,10 +6,13 @@
 // and PSRAM should be "OPI PSRAM".
 //
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
-// stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with one item, "Wifi Channel"
-// (1-13, default ESPNOW_WIFI_CHANNEL). The value is stored in flash and used at the next boot; a
-// change while running moves the transmitter to the new channel immediately. Receivers have their
-// own "Wifi Channel" item and must be set to the same channel.
+// stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with two items:
+//   "Wifi Channel"   1-13, default ESPNOW_WIFI_CHANNEL. Receivers have their own "Wifi Channel"
+//                    item and must be set to the same channel.
+//   "PHY Rate Index" 0-27, default 3 (802.11b 11 Mbps): index into PHY_RATES below. Receivers
+//                    accept any rate. The mapping and the recommended choices are in README.md.
+// Values are stored in flash and used at the next boot; a change while running applies
+// immediately.
 
 // Wired Ethernet related
 #include "SPI.h"
@@ -41,6 +44,7 @@
 #define WIFI_CHANNEL_MIN                1
 #define WIFI_CHANNEL_MAX                13    // 14 would need the WiFi country set to JP
 #define BLE_CONFIG_SECONDS              60
+#define DEFAULT_PHY_RATE_INDEX          3     // 802.11b 11 Mbps
 #define NEOPIXEL_STATUS_LED_PIN         21
 
 #define UNIVERSE                        15
@@ -54,7 +58,57 @@ uint8_t mac[6];
 
 DMXNow_Transmitter transmitter;
 BLEConfig config;
+// "PHY Rate Index" values. Keep in step with the table in README.md.
+struct phy_rate_t { const char* name; wifi_phy_mode_t mode; wifi_phy_rate_t rate; };
+static const phy_rate_t PHY_RATES[] = {
+  {"11b 1 Mbps",        WIFI_PHY_MODE_11B,  WIFI_PHY_RATE_1M_L},      //  0
+  {"11b 2 Mbps",        WIFI_PHY_MODE_11B,  WIFI_PHY_RATE_2M_S},      //  1
+  {"11b 5.5 Mbps",      WIFI_PHY_MODE_11B,  WIFI_PHY_RATE_5M_S},      //  2
+  {"11b 11 Mbps",       WIFI_PHY_MODE_11B,  WIFI_PHY_RATE_11M_S},     //  3 (default)
+  {"11g 6 Mbps",        WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_6M},        //  4
+  {"11g 9 Mbps",        WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_9M},        //  5
+  {"11g 12 Mbps",       WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_12M},       //  6
+  {"11g 18 Mbps",       WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_18M},       //  7
+  {"11g 24 Mbps",       WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_24M},       //  8
+  {"11g 36 Mbps",       WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_36M},       //  9
+  {"11g 48 Mbps",       WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_48M},       // 10
+  {"11g 54 Mbps",       WIFI_PHY_MODE_11G,  WIFI_PHY_RATE_54M},       // 11
+  {"HT20 MCS0",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS0_LGI},  // 12
+  {"HT20 MCS1",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS1_LGI},  // 13
+  {"HT20 MCS2",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS2_LGI},  // 14
+  {"HT20 MCS3",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS3_LGI},  // 15
+  {"HT20 MCS4",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS4_LGI},  // 16
+  {"HT20 MCS5",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS5_LGI},  // 17
+  {"HT20 MCS6",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS6_LGI},  // 18
+  {"HT20 MCS7",         WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS7_LGI},  // 19
+  {"HT20 MCS0 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS0_SGI},  // 20
+  {"HT20 MCS1 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS1_SGI},  // 21
+  {"HT20 MCS2 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS2_SGI},  // 22
+  {"HT20 MCS3 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS3_SGI},  // 23
+  {"HT20 MCS4 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS4_SGI},  // 24
+  {"HT20 MCS5 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS5_SGI},  // 25
+  {"HT20 MCS6 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS6_SGI},  // 26
+  {"HT20 MCS7 SGI",     WIFI_PHY_MODE_HT20, WIFI_PHY_RATE_MCS7_SGI},  // 27
+};
+static constexpr unsigned int PHY_RATE_COUNT = sizeof(PHY_RATES) / sizeof(PHY_RATES[0]);
+
 BLEUIntConfigItem wifiChannel("Wifi Channel", ESPNOW_WIFI_CHANNEL, WIFI_CHANNEL_MIN, WIFI_CHANNEL_MAX);
+BLEUIntConfigItem phyRateIndex("PHY Rate Index", DEFAULT_PHY_RATE_INDEX, 0, PHY_RATE_COUNT - 1);
+unsigned int phyRateApplied = DEFAULT_PHY_RATE_INDEX;
+
+// Apply PHY_RATES[index]; before begin() it is stored and used by begin().
+void applyPhyRate(unsigned int index)
+{
+  if (index >= PHY_RATE_COUNT) {
+    return;
+  }
+  if (transmitter.setPhyRate(PHY_RATES[index].mode, PHY_RATES[index].rate)) {
+    phyRateApplied = index;
+    Serial.printf("PHY rate %u: %s\n", index, PHY_RATES[index].name);
+  } else {
+    Serial.printf("PHY rate %u (%s) refused, staying on %u\n", index, PHY_RATES[index].name, phyRateApplied);
+  }
+}
 unsigned long SACNRxCount = 0;
 
 EthernetUDP sacn;
@@ -91,9 +145,11 @@ void setup() {
 
   config.begin("DMXNow-TX");
   config.addItem(wifiChannel);
+  config.addItem(phyRateIndex);
   config.advertise();
   Serial.printf("BLE name: %s (configuration for %d s after boot)\n", config.getName().c_str(), BLE_CONFIG_SECONDS);
 
+  applyPhyRate(phyRateIndex.value());
   transmitter.begin(wifiChannel.value(), UNIVERSE);
 
   // Get the MAC address of the Ethernet interface
@@ -152,8 +208,14 @@ void loop() {
     }
   }
 
+  static unsigned int rateTried = DEFAULT_PHY_RATE_INDEX;
+  if (phyRateIndex.value() != phyRateApplied && phyRateIndex.value() != rateTried) {
+    rateTried = phyRateIndex.value();
+    applyPhyRate(phyRateIndex.value());
+  }
+
   if (millis() > last_status+1000) {
-    Serial.printf("SACN Rx %d Sent %d fail %d (%0.03f%%) ch %u\n", SACNRxCount, transmitter.txCount(), transmitter.txFail(), float(transmitter.txFail())/float(transmitter.txCount()), transmitter.wifiChannel);
+    Serial.printf("SACN Rx %d Sent %d fail %d (%0.03f%%) ch %u rate %u\n", SACNRxCount, transmitter.txCount(), transmitter.txFail(), float(transmitter.txFail())/float(transmitter.txCount()), transmitter.wifiChannel, phyRateApplied);
     last_status = millis();
   }
 }

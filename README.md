@@ -90,7 +90,55 @@ The number of bytes of DMX payload. The maximum size is 513 bytes for a full buf
 The transmitter sends at 802.11b 11 Mbps by default (`DMXNow_Transmitter::setPhyRate()` changes
 it; call it before or after `begin()`). Receivers accept any rate. Measured on a busy 2.4 GHz
 channel, OFDM rates (802.11g, HT) lost about 2-3% of packets and the 802.11b rates 0-0.7%.
-A full-universe packet takes ~0.52 ms of air at 11 Mbps (HT20 MCS1 SGI: ~0.35 ms).
+A full-universe packet takes ~0.51 ms of air at 11 Mbps (HT20 MCS1 SGI: ~0.36 ms).
+
+The bundled transmitter sketch (`transmitter/`) selects the rate with the BLEConfig item
+"PHY Rate Index" (default 3). A change applies immediately.
+
+**Recommended:** **3** (11 Mbps) normally. **0-2** trade airtime for robustness: try them when
+receivers are far away or behind bodies and scenery, and few other transmitters share the channel.
+The OFDM rates (4-27) are there for experiments.
+
+Airtime is calculated for one full-universe packet (529 bytes of DMXNow). "Air @ 44 pps" is the
+share of the channel one transmitter uses during a fast fade; idle keepalives (4 pps) use a tenth
+of that. Loss was measured on one busy channel at 1 m (3 x 400 packets per rate, rates
+interleaved); it shows the relative behaviour, not what a venue will see.
+
+| Index | Rate | Airtime | Air @ 44 pps | Loss measured | Notes |
+|---|---|---|---|---|---|
+| 0 | 802.11b 1 Mbps (DSSS, long preamble) | 4.77 ms | 21% | 0.00% | Most robust, longest reach. **Recommended for range** |
+| 1 | 802.11b 2 Mbps (DSSS) | 2.38 ms | 10.5% | 0.25% | **Recommended for range** |
+| 2 | 802.11b 5.5 Mbps (CCK) | 0.93 ms | 4.1% | 0.25% | **Recommended for range** |
+| **3** | **802.11b 11 Mbps (CCK)** | **0.51 ms** | **2.3%** | **0.67%** | **Default, recommended** |
+| 4 | 802.11g 6 Mbps (OFDM) | 0.79 ms | 3.5% | 2.5% | |
+| 5 | 802.11g 9 Mbps | 0.53 ms | 2.3% | | |
+| 6 | 802.11g 12 Mbps | 0.40 ms | 1.8% | 2.2% | |
+| 7 | 802.11g 18 Mbps | 0.28 ms | 1.2% | | |
+| 8 | 802.11g 24 Mbps | 0.21 ms | 0.9% | 2.8% | |
+| 9 | 802.11g 36 Mbps | 0.15 ms | 0.7% | | |
+| 10 | 802.11g 48 Mbps | 0.12 ms | 0.5% | | |
+| 11 | 802.11g 54 Mbps | 0.11 ms | 0.5% | ~100% | **Do not use**: the ESP32 receiver decoded nothing, even at 1 m (MCS7, a denser modulation, works) |
+| 12 | HT20 MCS0 | 0.74 ms | 3.3% | 2.1% | |
+| 13 | HT20 MCS1 | 0.39 ms | 1.7% | 2.2% | |
+| 14 | HT20 MCS2 | 0.27 ms | 1.2% | | |
+| 15 | HT20 MCS3 | 0.22 ms | 1.0% | 2.2% | |
+| 16 | HT20 MCS4 | 0.16 ms | 0.7% | | |
+| 17 | HT20 MCS5 | 0.13 ms | 0.6% | | |
+| 18 | HT20 MCS6 | 0.12 ms | 0.5% | | |
+| 19 | HT20 MCS7 | 0.11 ms | 0.5% | see note | Needs the strongest signal of all; not recommended |
+| 20 | HT20 MCS0, short GI | 0.67 ms | 3.0% | | |
+| 21 | HT20 MCS1, short GI | 0.36 ms | 1.6% | 2.3% | Default before 11 Mbps |
+| 22 | HT20 MCS2, short GI | 0.25 ms | 1.1% | | |
+| 23 | HT20 MCS3, short GI | 0.20 ms | 0.9% | | |
+| 24 | HT20 MCS4, short GI | 0.14 ms | 0.6% | | |
+| 25 | HT20 MCS5, short GI | 0.12 ms | 0.5% | | |
+| 26 | HT20 MCS6, short GI | 0.11 ms | 0.5% | | |
+| 27 | HT20 MCS7, short GI | 0.10 ms | 0.4% | | As 19 |
+
+Every OFDM rate lost about the same (2-3%) regardless of its modulation, while 802.11b loss grew
+with the rate: the losses were not caused by a weak signal. MCS7 lost 66-88% in the loss runs,
+but those were disturbed by receiver restarts; a later short check at 1 m received every packet. Higher OFDM rates need a cleaner,
+stronger signal still, so expect them to get worse with distance before the 802.11b ones do.
 
 ### Receiver
 
