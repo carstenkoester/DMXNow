@@ -1,0 +1,31 @@
+{
+  "name": "DMXNow",
+  "version": "0.1.0",
+  "description": "DMX512 over ESP-NOW: a full universe per packet, transmitter and receiver.",
+  "keywords": "dmx, dmx512, esp-now, espnow, wireless, lighting, theater, sacn",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/carstenkoester/DMXNow.git"
+  },
+  "authors": [
+    {
+      "name": "Carsten Koester",
+      "url": "https://github.com/carstenkoester",
+      "maintainer": true
+    }
+  ],
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/carstenkoester/DMXNow",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "headers": [
+    "DMXNow_Receiver.h",
+    "DMXNow_Transmitter.h"
+  ],
+  "export": {
+    "exclude": [
+      "test",
+      "platformio.ini"
+    ]
+  }
+}

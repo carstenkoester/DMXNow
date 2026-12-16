@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at
+// https://mozilla.org/MPL/2.0/.
+
 // Supported boards (wired Ethernet for sACN input, see TransmitterEthernet.h):
 //
 // Waveshare ESP32-S3-ETH (W5500 on SPI). In Arduino IDE, the board should be "ESP32S3 Dev
