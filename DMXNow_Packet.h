@@ -4,7 +4,7 @@
 // https://mozilla.org/MPL/2.0/.
 
 /*
-  DMXNow_Packet.h - DMXNow packet layout and receive-side checks (see README.md).
+  DMXNow_Packet.h - DMXNow packet layout and receive-side checks (see PROTOCOL.md).
   Kept free of Arduino dependencies so it can be unit tested natively (test/).
 */
 #ifndef DMXNow_Packet_h
@@ -67,7 +67,7 @@ static_assert(offsetof(dmxnow_packet_t, payload) == DMXNOW_HEADER_SIZE, "DMXNow 
 static_assert(sizeof(dmxnow_packet_t) == DMXNOW_HEADER_SIZE + DMXNOW_MAX_PAYLOAD, "DMXNow packet must be 529 bytes");
 static_assert(offsetof(dmxnow_header_t, universe) == 6 && offsetof(dmxnow_header_t, sequence) == 8 &&
               offsetof(dmxnow_header_t, offset) == 12 && offsetof(dmxnow_header_t, length) == 14,
-              "DMXNow header field offsets must match README.md");
+              "DMXNow header field offsets must match PROTOCOL.md");
 
 enum class dmxnow_check_t : uint8_t {
   OK = 0,
