@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: 0BSD
+// Example code: use, copy and change it freely, no conditions (see examples/LICENSE).
+
+/*
+ * DMXNow receiver example: receive DMX universe 1 on WiFi channel 11 and print the first
+ * channels whenever a packet arrives (at most every 100 ms).
+ *
+ * The receiver locks onto the first DMXNow transmitter it hears, and from then on feeds the
+ * ESP32 task watchdog with every packet from it (transmitters repeat the universe at least every
+ * 250 ms). setup() sets the watchdog to 20 s: if the transmitter is gone that long, the board
+ * restarts and locks onto whichever transmitter it hears next.
+ */
+#include <DMXNow_Receiver.h>
+#include <esp_task_wdt.h>
+
+#define WIFI_CHANNEL  11   // must match the transmitter
+#define UNIVERSE       1
+
+DMXNow_Receiver receiver;
+volatile bool received = false;
+
+void onReceive() {         // called for every valid DMXNow packet of our universe
+  received = true;
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  esp_task_wdt_config_t wdt = { .timeout_ms = 20000, .idle_core_mask = 0x01, .trigger_panic = true };
+  esp_task_wdt_reconfigure(&wdt);
+
+  receiver.begin(WIFI_CHANNEL, UNIVERSE, onReceive);
+}
+
+void loop() {
+  if (received) {
+    received = false;
+    Serial.printf("DMX 1-4: %3u %3u %3u %3u  (%u packets)\n",
+                  receiver.getValue(1), receiver.getValue(2), receiver.getValue(3), receiver.getValue(4),
+                  receiver.rxCount());
+  }
+  delay(100);
+}

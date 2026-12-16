@@ -6,6 +6,65 @@ DMX transmission using the ESP8266/ESP32 [ESP-Now](https://www.espressif.com/en/
 
 This library requires Arduino ESP32 board library v3.3.0 or later in order to support large ESP-NOW v2 packet size (ESP32 [Issue #11261](https://github.com/espressif/arduino-esp32/issues/11261) and [PR #11524](https://github.com/espressif/arduino-esp32/pull/11524>)).
 
+## What's in this library
+
+- `DMXNow_Receiver`: receives one universe, keeps a 512-slot DMX buffer, locks onto the first
+  transmitter it hears. Reception counters (packets, invalid, sequence gaps, wrong universe).
+- `DMXNow_Transmitter`: sends one universe. Every change is sent at once (`setValue` /
+  `setValues`), and the universe is repeated every 250 ms when nothing changes. WiFi channel and
+  PHY rate can be changed while running.
+- [`transmitter/`](transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
+  over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500) or an Olimex
+  ESP32-POE-ISO; WiFi channel and PHY rate are set over Bluetooth LE. Needs the libraries
+  [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (Waveshare only) Ethernet.
+- The packet format ([PROTOCOL.md](PROTOCOL.md)), with the parsing and checks in plain C++
+  (`DMXNow_Packet.h`, native unit tests in `test/`: `pio test -e native`).
+
+## Usage
+
+```cpp
+#include <DMXNow_Receiver.h>
+
+DMXNow_Receiver receiver;
+
+void setup() {
+  receiver.begin(11, 1, nullptr);   // WiFi channel, universe, optional callback per packet
+}
+
+void loop() {
+  analogWrite(LED_PIN, receiver.getValue(1));   // DMX address 1..512
+}
+```
+
+```cpp
+#include <DMXNow_Transmitter.h>
+
+DMXNow_Transmitter transmitter;
+
+void setup() {
+  transmitter.begin(11, 1);         // WiFi channel, universe
+}
+
+void loop() {
+  transmitter.setValue(1, analogRead(A0) / 16);   // sent at once when it changes
+}
+```
+
+The receiver feeds the ESP32 task watchdog with every packet from its transmitter: with the
+core's default watchdog (5 s, then restart) a receiver restarts when its transmitter is gone
+for 5 s. Set the timeout you want with `esp_task_wdt_reconfigure()` (see the Receiver example).
+
+Examples: [`Receiver`](examples/Receiver/Receiver.ino), [`Transmitter`](examples/Transmitter/Transmitter.ino).
+For DMX-controlled props built on DMXNow, see [dmxGadget](https://github.com/carstenkoester/dmxGadget).
+
+## Installation
+
+- **Arduino IDE**: copy or clone this repository into your `libraries` folder. ESP32 core 3.3.0
+  or later.
+- **PlatformIO**: `lib_deps = https://github.com/carstenkoester/DMXNow.git`, with a platform
+  that provides the Arduino ESP32 core 3.3+ (for example
+  [pioarduino](https://github.com/pioarduino/platform-espressif32)).
+
 ## Protocol
 
 The packet format and the rules for transmitters and receivers are specified in
@@ -98,6 +157,9 @@ Other DMX over ESP-Now libraries:
 The library is licensed under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0): use it in
 any project, open source or not. If you distribute changed versions of the library's own files,
 those files stay under the MPL.
+
+The examples in [`examples/`](examples/) are licensed under [0BSD](examples/LICENSE): copy them
+into your own sketches and change them freely, without any conditions.
 
 The protocol specification, [PROTOCOL.md](PROTOCOL.md), is licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
