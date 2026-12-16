@@ -178,3 +178,21 @@ void DMXNow_Transmitter::_dmxTransmitLoop()
     vTaskDelay(1);
   }
 }
+
+bool DMXNow_Transmitter::setChannel(uint8_t channel)
+{
+  if (channel < 1 || channel > 14) {
+    return false;
+  }
+  std::lock_guard<std::mutex> lock(_transmitLock);
+  if (_peer == nullptr) {
+    return false;  // not started: pass the channel to begin()
+  }
+  if (esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE) != ESP_OK || !_peer->setChannel(channel)) {
+    return false;
+  }
+  // Modifying the peer may reset its rate configuration: apply it again.
+  esp_now_set_peer_rate_config(ESP_NOW.BROADCAST_ADDR, &dmxnow_rate_config);
+  wifiChannel = channel;
+  return true;
+}

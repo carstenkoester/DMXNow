@@ -103,6 +103,15 @@ set, has a length of 0 or longer than the bytes received, has offset + length be
 (start code + 512 slots), or, at offset 0, a start code other than 0x00 (null start code).
 
 
+## WiFi channel
+
+Transmitter and receivers must use the same WiFi channel. `DMXNow_Transmitter::setChannel()` moves
+a running transmitter to another channel. The bundled transmitter sketch (`transmitter/`) keeps
+its channel as a BLEConfig item ("Wifi Channel", configurable for 60 s after boot) and applies a
+change immediately. Pick the channel per venue: on the bench, a nearby device reserving channel
+11 for 31 ms every 102.4 ms (CTS-to-self) delayed ~35% of packets by up to 31 ms; on a quiet
+channel the 95th-percentile delay was ~10 ms.
+
 ## References
 
 Other DMX over ESP-Now libraries:
