@@ -1,7 +1,11 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at
+// https://mozilla.org/MPL/2.0/.
+
 /*
   DMXNow_Receiver.cpp - Library for receiving DMX using ESP32 ESP-Now
   Carsten Koester, carsten@ckoester.net, May-2024.
-  Released into the public domain.
 */
 
 #include "DMXNow_Receiver.h"
