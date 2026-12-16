@@ -105,6 +105,17 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
   );
 }
 
+bool DMXNow_Transmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate)
+{
+  dmxnow_rate_config.phymode = phymode;
+  dmxnow_rate_config.rate = rate;
+  if (_peer == nullptr) {
+    return true;  // applied in begin()
+  }
+  std::lock_guard<std::mutex> lock(_transmitLock);
+  return esp_now_set_peer_rate_config(ESP_NOW.BROADCAST_ADDR, &dmxnow_rate_config) == ESP_OK;
+}
+
 bool DMXNow_Transmitter::setValue(unsigned int address, uint8_t value) {
   if (address > 512) {
     return false;
