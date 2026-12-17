@@ -173,3 +173,9 @@ Other DMX over ESP-Now libraries:
 
   - <https://github.com/Blinkinlabs/esp-now-dmx>
   - <https://github.com/kripton/DMXoverNOW>
+
+## License
+
+The library is licensed under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0): use it in
+any project, open source or not. If you distribute changed versions of the library's own files,
+those files stay under the MPL.
