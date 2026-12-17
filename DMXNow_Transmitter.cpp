@@ -151,10 +151,41 @@ bool DMXNow_Transmitter::setValues(unsigned int startAddress, unsigned int lengt
   return true;
 }
 
+void DMXNow_Transmitter::setRepeat(bool enable, uint16_t delayMs)
+{
+  std::lock_guard<std::mutex> lock(_transmitLock);
+  _repeat = enable;
+  _repeatDelayMs = delayMs;
+  if (!enable) {
+    _repeatPending = false;
+  }
+}
+
 bool DMXNow_Transmitter::_transmit(bool changed)
 {
   // (Try to) make this thread safe in case both the periodic update and the ad-hoc update occur at the same time
   std::lock_guard<std::mutex> lock(_transmitLock);
+  return _send(changed);
+}
+
+void DMXNow_Transmitter::_transmitRepeatIfDue()
+{
+  std::lock_guard<std::mutex> lock(_transmitLock);
+  if (!_repeatPending || (long)(millis() - _repeatAtMillis) < 0) {
+    return;
+  }
+  _txRepeats++;
+  _send(false);   // same payload as the change before it: NEW = 0
+}
+
+bool DMXNow_Transmitter::_send(bool changed)
+{
+  // A change schedules its repeat; any other transmission (the repeat itself, a keepalive)
+  // carries the latest payload anyway, so nothing is left to repeat.
+  _repeatPending = changed && _repeat;
+  if (_repeatPending) {
+    _repeatAtMillis = millis() + _repeatDelayMs;
+  }
 
   dmxNowPacket.sequence = dmxnow_sequence++;
   dmxNowPacket.flags = dmxnow_tx_flags(changed, &_resetPacketsLeft);
@@ -186,6 +217,7 @@ void DMXNow_Transmitter::_dmxTransmitLoop()
   // iteration instead of spinning: the task runs at priority 0 on core 0 and a busy loop
   // there starves IDLE0 (no idle-task watchdog feed, no light sleep, wasted power).
   while (true) {
+    _transmitRepeatIfDue();
     if (millis() >= _txMillis + 250) {
       _transmit(false);
     }

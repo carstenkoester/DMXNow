@@ -16,11 +16,14 @@
 // ESP32-PoE-ISO"; partition scheme "Huge APP (3MB No OTA/1MB SPIFFS)" (BLE needs the space).
 //
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
-// stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with two items:
+// stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with three items:
 //   "Wifi Channel"   1-13, default ESPNOW_WIFI_CHANNEL. Receivers have their own "Wifi Channel"
 //                    item and must be set to the same channel.
 //   "PHY Rate Index" 0-27, default 3 (802.11b 11 Mbps): index into PHY_RATES below. Receivers
 //                    accept any rate. The mapping and the recommended choices are in README.md.
+//   "Repeat Changes" 0/1, default 0: send each change twice, the second time DMXNOW_REPEAT_DELAY_MS
+//                    later. Recovers changes lost to short disturbances on air; doubles the
+//                    airtime while values change. See README.md.
 // Values are stored in flash and used at the next boot; a change while running applies
 // immediately.
 
@@ -89,6 +92,7 @@ static constexpr unsigned int PHY_RATE_COUNT = sizeof(PHY_RATES) / sizeof(PHY_RA
 BLEUIntConfigItem wifiChannel("Wifi Channel", ESPNOW_WIFI_CHANNEL, WIFI_CHANNEL_MIN, WIFI_CHANNEL_MAX);
 BLEUIntConfigItem phyRateIndex("PHY Rate Index", DEFAULT_PHY_RATE_INDEX, 0, PHY_RATE_COUNT - 1);
 unsigned int phyRateApplied = DEFAULT_PHY_RATE_INDEX;
+BLEUIntConfigItem repeatChanges("Repeat Changes", 0, 0, 1);
 
 // Apply PHY_RATES[index]; before begin() it is stored and used by begin().
 void applyPhyRate(unsigned int index)
@@ -136,10 +140,12 @@ void setup() {
   config.begin("DMXNow-TX");
   config.addItem(wifiChannel);
   config.addItem(phyRateIndex);
+  config.addItem(repeatChanges);
   config.advertise();
   Serial.printf("BLE name: %s (configuration for %d s after boot)\n", config.getName().c_str(), BLE_CONFIG_SECONDS);
 
   applyPhyRate(phyRateIndex.value());
+  transmitter.setRepeat(repeatChanges.value() != 0);
   transmitter.begin(wifiChannel.value(), UNIVERSE);
 
   ethernetBegin();
@@ -179,8 +185,13 @@ void loop() {
     applyPhyRate(phyRateIndex.value());
   }
 
+  if ((repeatChanges.value() != 0) != transmitter.repeat()) {
+    transmitter.setRepeat(repeatChanges.value() != 0);
+    Serial.printf("Repeat changes %s\n", transmitter.repeat() ? "on" : "off");
+  }
+
   if (millis() > last_status+1000) {
-    Serial.printf("SACN Rx %d Sent %d fail %d (%0.03f%%) ch %u rate %u\n", SACNRxCount, transmitter.txCount(), transmitter.txFail(), float(transmitter.txFail())/float(transmitter.txCount()), transmitter.wifiChannel, phyRateApplied);
+    Serial.printf("SACN Rx %d Sent %d fail %d (%0.03f%%) ch %u rate %u repeat %d rep %u\n", SACNRxCount, transmitter.txCount(), transmitter.txFail(), float(transmitter.txFail())/float(transmitter.txCount()), transmitter.wifiChannel, phyRateApplied, transmitter.repeat() ? 1 : 0, transmitter.txRepeats());
     last_status = millis();
   }
 }
