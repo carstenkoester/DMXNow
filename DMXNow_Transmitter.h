@@ -16,6 +16,7 @@
 
 #define DMX_BUFSIZE                   512   // Total number of slots in a DMX universe, exluding start code
 #define DMX_BUFSIZE_WITH_START_CODE   513   // DMX start code plus total number of slots in a DMX universe
+#define DMXNOW_REPEAT_DELAY_MS          5   // Default delay of the repeat of a change (setRepeat)
 
 class DMXNow_Transmitter
 {
@@ -48,6 +49,15 @@ class DMXNow_Transmitter
     // or after begin(). Returns false if ESP-NOW rejects the rate.
     bool setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate);
 
+    // Repeat every change once, delayMs later (a separate transmission with its own sequence
+    // number and NEW = 0). ESP-NOW broadcasts are not acknowledged or retried; the repeat
+    // recovers changes lost to a short disturbance on air, at the cost of twice the airtime
+    // while values change (with constant change, e.g. a fade, every packet is sent twice). If
+    // the next change comes first, that one is repeated instead. Off by default.
+    void setRepeat(bool enable, uint16_t delayMs = DMXNOW_REPEAT_DELAY_MS);
+    const bool repeat() const { return (_repeat); };
+    const unsigned int txRepeats() const { return (_txRepeats); };   // Repeats sent (in txCount too)
+
     const unsigned int txCount() const { return (_txCount); };
     const unsigned int txFail() const { return (_txFail); };
 
@@ -60,6 +70,8 @@ class DMXNow_Transmitter
   private:
     static void _register_new_peer(const esp_now_recv_info_t *info, const uint8_t *data, int len, void *arg);
     bool _transmit(bool changed);
+    bool _send(bool changed);             // _transmit() without the lock
+    void _transmitRepeatIfDue();
 
     static ESP_NOW_Broadcast_Peer_Class *_peer;
 
@@ -75,6 +87,11 @@ class DMXNow_Transmitter
 
     uint16_t dmxnow_sequence;
     uint8_t _resetPacketsLeft = 0;        // Packets still to send with the RST flag
+    bool _repeat = false;
+    uint16_t _repeatDelayMs = DMXNOW_REPEAT_DELAY_MS;
+    bool _repeatPending = false;          // A change was sent and its repeat is still due
+    unsigned long _repeatAtMillis = 0;
+    unsigned int _txRepeats = 0;
     TaskHandle_t _dmxTransmitTask;
     std::mutex _transmitLock;
 };

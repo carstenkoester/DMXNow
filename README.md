@@ -127,6 +127,19 @@ with the rate: the losses were not caused by a weak signal. MCS7 lost 66-88% in 
 but those were disturbed by receiver restarts; a later short check at 1 m received every packet. Higher OFDM rates need a cleaner,
 stronger signal still, so expect them to get worse with distance before the 802.11b ones do.
 
+## Repeating changes
+
+ESP-NOW broadcasts are neither acknowledged nor retried. `DMXNow_Transmitter::setRepeat(true)`
+sends every change a second time, `DMXNOW_REPEAT_DELAY_MS` (5 ms) later: a separate transmission
+with its own sequence number and `NEW` = 0, so receivers need nothing special. A receiver that
+lost the first copy to a short disturbance on air still gets the change 5 ms later. If the next
+change comes within those 5 ms, that one is repeated instead.
+
+The cost is airtime: while values change, every packet goes out twice, and with constant change
+(fades, moving heads, anything that changes in every sACN frame) that is all of them. Idle
+keepalives are not repeated. Off by default; the transmitter sketch has the BLEConfig item
+"Repeat Changes" (0/1), applied immediately.
+
 ## Packet checks
 
 The library's receiver (`dmxnow_check_packet()` in `DMXNow_Packet.h`) discards a packet that
