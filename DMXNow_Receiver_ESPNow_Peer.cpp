@@ -51,7 +51,7 @@ void DMXNow_Receiver::ESP_NOW_Peer_Class::onReceive(const uint8_t *data, size_t 
     return;
   }
 
-  if (hdr.sequence != _expected_sequence) {
+  if (dmxnow_sequence_gap(&hdr, _expected_sequence)) {
     _rxSeqErrors++;
     if (hdr.sequence < _expected_sequence) {
       Serial.printf("exp %d got %d delta %d\n",  _expected_sequence, hdr.sequence, hdr.sequence - _expected_sequence);
