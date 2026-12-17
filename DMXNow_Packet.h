@@ -40,6 +40,9 @@ enum class dmxnow_flag_t : uint8_t {
 #define DMXNOW_FLAGS_DEFINED  0x03  // Other flag bits are reserved and must be 0
 
 inline dmxnow_flag_t operator&(dmxnow_flag_t lhs, dmxnow_flag_t rhs) { return static_cast<dmxnow_flag_t> (static_cast<uint8_t>(lhs) & static_cast<uint8_t>(rhs)); };
+inline dmxnow_flag_t operator|(dmxnow_flag_t lhs, dmxnow_flag_t rhs) { return static_cast<dmxnow_flag_t> (static_cast<uint8_t>(lhs) | static_cast<uint8_t>(rhs)); };
+
+#define DMXNOW_RESET_PACKETS  10  // A transmitter sets RST on this many packets after a (re)start
 
 // Header fields, in wire order. Packed, so the layout is the wire layout on any compiler.
 #define DMXNOW_HEADER_FIELDS \
@@ -133,6 +136,28 @@ inline void dmxnow_apply_packet(uint8_t* dmxBuffer, const uint8_t* data, const d
   if (count > 0) {
     memcpy(dmxBuffer + pos - 1, src, count);
   }
+}
+
+// Transmitter: flags for the next packet. *resetPacketsLeft starts at DMXNOW_RESET_PACKETS
+// whenever the sequence number is (re)set; RST goes on that many packets.
+inline dmxnow_flag_t dmxnow_tx_flags(bool changed, uint8_t* resetPacketsLeft)
+{
+  dmxnow_flag_t flags = changed ? dmxnow_flag_t::DMXNOW_FLAG_NEW : dmxnow_flag_t::DMXNOW_FLAG_NONE;
+  if (*resetPacketsLeft > 0) {
+    flags = flags | dmxnow_flag_t::DMXNOW_FLAG_RESET;
+    (*resetPacketsLeft)--;
+  }
+  return flags;
+}
+
+// Receiver: true if a packet that passed dmxnow_check_packet() is a sequence gap. A packet with
+// RST set never is: the receiver resynchronizes to it (set expected = sequence + 1 either way).
+inline bool dmxnow_sequence_gap(const dmxnow_header_t* hdr, uint16_t expected)
+{
+  if ((hdr->flags & dmxnow_flag_t::DMXNOW_FLAG_RESET) != dmxnow_flag_t::DMXNOW_FLAG_NONE) {
+    return false;
+  }
+  return hdr->sequence != expected;
 }
 
 #endif

@@ -81,6 +81,10 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
     ESP.restart();
   }
 
+  // Sequence numbers start over: flag the first packets RST so receivers resynchronize
+  dmxnow_sequence = 0;
+  _resetPacketsLeft = DMXNOW_RESET_PACKETS;
+
   // Initialize the static components of the DMX-Now packet
   dmxNowPacket.magic = dmxnow_magic;
   dmxNowPacket.version = 1;
@@ -153,12 +157,7 @@ bool DMXNow_Transmitter::_transmit(bool changed)
   std::lock_guard<std::mutex> lock(_transmitLock);
 
   dmxNowPacket.sequence = dmxnow_sequence++;
-
-  if (changed) {
-    dmxNowPacket.flags = dmxnow_flag_t::DMXNOW_FLAG_NEW;
-  } else {
-    dmxNowPacket.flags = dmxnow_flag_t::DMXNOW_FLAG_NONE;
-  }
+  dmxNowPacket.flags = dmxnow_tx_flags(changed, &_resetPacketsLeft);
 
   if (!_peer->send_message((uint8_t*) &dmxNowPacket, DMXNOW_HEADER_SIZE+DMX_BUFSIZE_WITH_START_CODE)) {
     _txFail++;

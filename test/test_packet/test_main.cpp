@@ -129,6 +129,44 @@ void test_segment_without_start_code() {
   TEST_ASSERT_EQUAL_HEX8(0xEE, dmx[64]);
 }
 
+void test_tx_flags_rst_on_first_packets() {
+  uint8_t left = DMXNOW_RESET_PACKETS;
+  // First 10 packets carry RST (keepalive or change), then only NEW for changes
+  for (int i = 0; i < DMXNOW_RESET_PACKETS; i++) {
+    bool changed = (i % 2) == 0;
+    dmxnow_flag_t f = dmxnow_tx_flags(changed, &left);
+    TEST_ASSERT_EQUAL_HEX8(changed ? 0x03 : 0x01, (uint8_t)f);
+  }
+  TEST_ASSERT_EQUAL(0, left);
+  TEST_ASSERT_EQUAL_HEX8(0x02, (uint8_t)dmxnow_tx_flags(true, &left));
+  TEST_ASSERT_EQUAL_HEX8(0x00, (uint8_t)dmxnow_tx_flags(false, &left));
+  TEST_ASSERT_EQUAL(0, left);
+}
+
+void test_rst_frame_passes_check() {
+  size_t len = build(15, 0, DMXNOW_MAX_PAYLOAD);
+  ((dmxnow_packet_t*)frame)->flags = dmxnow_flag_t::DMXNOW_FLAG_RESET | dmxnow_flag_t::DMXNOW_FLAG_NEW;
+  TEST_ASSERT_EQUAL(dmxnow_check_t::OK, dmxnow_check_packet(frame, len, 15, &hdr));
+}
+
+void test_sequence_gap() {
+  dmxnow_header_t h = {};
+  h.sequence = 7;
+  h.flags = dmxnow_flag_t::DMXNOW_FLAG_NEW;
+  TEST_ASSERT_FALSE(dmxnow_sequence_gap(&h, 7));
+  TEST_ASSERT_TRUE(dmxnow_sequence_gap(&h, 8));     // duplicate / out of order
+  TEST_ASSERT_TRUE(dmxnow_sequence_gap(&h, 5));     // lost packets
+  h.sequence = 0;
+  TEST_ASSERT_FALSE(dmxnow_sequence_gap(&h, 0));
+  TEST_ASSERT_FALSE(dmxnow_sequence_gap(&h, (uint16_t)(65535 + 1)));  // wrap after 65535
+  TEST_ASSERT_TRUE(dmxnow_sequence_gap(&h, 65535));
+  // Transmitter restarted: sequence starts over with RST set, never a gap
+  h.flags = dmxnow_flag_t::DMXNOW_FLAG_RESET;
+  TEST_ASSERT_FALSE(dmxnow_sequence_gap(&h, 4321));
+  h.flags = dmxnow_flag_t::DMXNOW_FLAG_RESET | dmxnow_flag_t::DMXNOW_FLAG_NEW;
+  TEST_ASSERT_FALSE(dmxnow_sequence_gap(&h, 4321));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_wire_layout);
@@ -141,5 +179,8 @@ int main() {
   RUN_TEST(test_range);
   RUN_TEST(test_start_code);
   RUN_TEST(test_segment_without_start_code);
+  RUN_TEST(test_tx_flags_rst_on_first_packets);
+  RUN_TEST(test_rst_frame_passes_check);
+  RUN_TEST(test_sequence_gap);
   return UNITY_END();
 }

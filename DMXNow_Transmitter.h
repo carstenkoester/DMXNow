@@ -74,6 +74,7 @@ class DMXNow_Transmitter
     static void _startDMXTransmitThread(void*);
 
     uint16_t dmxnow_sequence;
+    uint8_t _resetPacketsLeft = 0;        // Packets still to send with the RST flag
     TaskHandle_t _dmxTransmitTask;
     std::mutex _transmitLock;
 };
