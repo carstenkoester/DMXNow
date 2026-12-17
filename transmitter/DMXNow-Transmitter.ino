@@ -1,9 +1,14 @@
-// If you are using Arduino IDE, the board should be "ESP32S3 Dev Module"
-// but you should manually specify a few other board options.
+// Supported boards (wired Ethernet for sACN input, see TransmitterEthernet.h):
+//
+// Waveshare ESP32-S3-ETH (W5500 on SPI). In Arduino IDE, the board should be "ESP32S3 Dev
+// Module" but you should manually specify a few other board options.
 // USB CDC On Boot should be "Enabled",
 // Flash Size should be "16MB (128Mb)",
-// partition scheme should be "Huge APP (3MB No OTA/1MB SPIFFS)", 
+// partition scheme should be "Huge APP (3MB No OTA/1MB SPIFFS)",
 // and PSRAM should be "OPI PSRAM".
+//
+// Olimex ESP32-POE-ISO (LAN8720 on the ESP32's internal Ethernet MAC). Board "OLIMEX
+// ESP32-PoE-ISO"; partition scheme "Huge APP (3MB No OTA/1MB SPIFFS)" (BLE needs the space).
 //
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
 // stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with two items:
@@ -15,8 +20,7 @@
 // immediately.
 
 // Wired Ethernet related
-#include "SPI.h"
-#include "Ethernet.h"
+#include "TransmitterEthernet.h"
 #include "sACN.h"
 
 // WiFi/ESP-Now
@@ -25,36 +29,21 @@
 // Runtime configuration over BLE
 #include <BLEConfig.h>
 
-// Status LED
-#include <Adafruit_NeoPixel.h>          // For status LED only
-
 
 /*
  * Definitions
  */
-#define ETH_MISO_PIN                    12
-#define ETH_MOSI_PIN                    11
-#define ETH_SCLK_PIN                    13
-#define ETH_CS_PIN                      14
-#define ETH_INT_PIN                     10
-#define ETH_RST_PIN                     9
-#define ETH_ADDR                        1
-
 #define ESPNOW_WIFI_CHANNEL             11    // Default; configurable over BLE (see top)
 #define WIFI_CHANNEL_MIN                1
 #define WIFI_CHANNEL_MAX                13    // 14 would need the WiFi country set to JP
 #define BLE_CONFIG_SECONDS              60
 #define DEFAULT_PHY_RATE_INDEX          3     // 802.11b 11 Mbps
-#define NEOPIXEL_STATUS_LED_PIN         21
 
 #define UNIVERSE                        15
 
 /*
  * Runtime
  */
-
-// Adafruit_NeoPixel status_led = Adafruit_NeoPixel(1, NEOPIXEL_STATUS_LED_PIN, NEO_GRB + NEO_KHZ800);
-uint8_t mac[6];
 
 DMXNow_Transmitter transmitter;
 BLEConfig config;
@@ -111,8 +100,7 @@ void applyPhyRate(unsigned int index)
 }
 unsigned long SACNRxCount = 0;
 
-EthernetUDP sacn;
-Receiver recv(sacn);
+Receiver recv(transmitterUdp);
 
 void receiveSACN() {
   SACNRxCount++;
@@ -140,9 +128,6 @@ void setup() {
   delay(100);
   Serial.println("Program start");
 
-  SPI.begin(ETH_SCLK_PIN, ETH_MISO_PIN, ETH_MOSI_PIN, ETH_CS_PIN);
-  Ethernet.init(ETH_CS_PIN);
-
   config.begin("DMXNow-TX");
   config.addItem(wifiChannel);
   config.addItem(phyRateIndex);
@@ -152,32 +137,7 @@ void setup() {
   applyPhyRate(phyRateIndex.value());
   transmitter.begin(wifiChannel.value(), UNIVERSE);
 
-  // Get the MAC address of the Ethernet interface
-  esp_read_mac(mac, ESP_MAC_ETH);
-  Serial.printf("Ethernet MAC: %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-
-  Ethernet.begin(mac);
-
-  // Check for Ethernet hardware present
-  if (Ethernet.hardwareStatus() == EthernetNoHardware) {
-    Serial.println("Ethernet shield was not found. Sorry, can't run without hardware. :(");
-    while (true) {
-      delay(1); // do nothing, no point running without Ethernet hardware
-    }
-  } else if (Ethernet.hardwareStatus() == EthernetW5100) {
-    Serial.println("W5100 Ethernet controller detected.");
-  } else if (Ethernet.hardwareStatus() == EthernetW5200) {
-    Serial.println("W5200 Ethernet controller detected.");
-  } else if (Ethernet.hardwareStatus() == EthernetW5500) {
-    Serial.println("W5500 Ethernet controller detected.");
-  }
-
-  if (Ethernet.linkStatus() == LinkOFF) {
-    Serial.println("Ethernet cable is not connected.");
-  }
- 
-  Serial.print("My IP address: ");
-  Serial.println(Ethernet.localIP());
+  ethernetBegin();
 
   recv.callbackDMX(receiveSACN);
   recv.callbackSource(newSource);
