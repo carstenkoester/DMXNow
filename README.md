@@ -1,10 +1,14 @@
 # DMXNow protocol and library
 
-**This is a draft and work-in-progress impmementation!**
+DMX512 over the ESP32's [ESP-NOW](https://www.espressif.com/en/solutions/low-power-solutions/esp-now)
+protocol: one broadcast packet carries a whole universe. The packet format is specified in
+[PROTOCOL.md](PROTOCOL.md) (version 1).
 
-DMX transmission using the ESP8266/ESP32 [ESP-Now](https://www.espressif.com/en/solutions/low-power-solutions/esp-now) protocol
+DMXNow is part of [dmx-gadgets](https://github.com/carstenkoester/dmx-gadgets), wireless
+DMX-controlled props for theater: look there for complete, buildable receivers and transmitters,
+setup guides and measurements.
 
-This library requires Arduino ESP32 board library v3.3.0 or later in order to support large ESP-NOW v2 packet size (ESP32 [Issue #11261](https://github.com/espressif/arduino-esp32/issues/11261) and [PR #11524](https://github.com/espressif/arduino-esp32/pull/11524>)).
+This library requires Arduino ESP32 board library v3.3.0 or later in order to support large ESP-NOW v2 packet size (ESP32 [Issue #11261](https://github.com/espressif/arduino-esp32/issues/11261) and [PR #11524](https://github.com/espressif/arduino-esp32/pull/11524)).
 
 ## What's in this library
 
