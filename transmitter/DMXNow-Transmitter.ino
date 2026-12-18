@@ -9,11 +9,12 @@
 // Module" but you should manually specify a few other board options.
 // USB CDC On Boot should be "Enabled",
 // Flash Size should be "16MB (128Mb)",
-// partition scheme should be "Huge APP (3MB No OTA/1MB SPIFFS)",
-// and PSRAM should be "OPI PSRAM".
+// and PSRAM should be "OPI PSRAM". The default partition scheme fits.
 //
 // Olimex ESP32-POE-ISO (LAN8720 on the ESP32's internal Ethernet MAC). Board "OLIMEX
-// ESP32-PoE-ISO"; partition scheme "Huge APP (3MB No OTA/1MB SPIFFS)" (BLE needs the space).
+// ESP32-PoE-ISO"; the default partition scheme fits (about 1.2 MB of its 1.25 MB app partition).
+//
+// The sACN universe it listens to, and the DMXNow universe it sends, is UNIVERSE below (15).
 //
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
 // stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with three items:
