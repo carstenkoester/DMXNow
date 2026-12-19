@@ -6,7 +6,7 @@
 #ifndef DMXNow_h
 #define DMXNow_h
 
-#include "ESP32_NOW.h"
+#include <esp_now.h>
 
 #include "DMXNow_Packet.h"   // Packet layout and checks (no Arduino dependencies)
 
