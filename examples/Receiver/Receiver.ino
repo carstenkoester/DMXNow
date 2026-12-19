@@ -13,8 +13,8 @@
 #include <DMXNow_Receiver.h>
 #include <esp_task_wdt.h>
 
-#define WIFI_CHANNEL  11   // must match the transmitter
-#define UNIVERSE       1
+#define WIFI_CHANNEL  DMXNOW_DEFAULT_WIFI_CHANNEL   // 1; must match the transmitter
+#define UNIVERSE      DMXNOW_DEFAULT_UNIVERSE       // 1
 
 DMXNow_Receiver receiver;
 volatile bool received = false;

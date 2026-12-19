@@ -10,8 +10,8 @@
  */
 #include <DMXNow_Transmitter.h>
 
-#define WIFI_CHANNEL  11   // receivers must use the same channel
-#define UNIVERSE       1
+#define WIFI_CHANNEL  DMXNOW_DEFAULT_WIFI_CHANNEL   // 1; receivers must use the same channel
+#define UNIVERSE      DMXNOW_DEFAULT_UNIVERSE       // 1
 
 DMXNow_Transmitter transmitter;
 
