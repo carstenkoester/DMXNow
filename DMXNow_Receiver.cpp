@@ -13,6 +13,7 @@
 
 #include "WiFi.h"
 #include "esp_wifi.h"
+#include "esp_timer.h"
 
 /*
  * Static members
@@ -23,6 +24,9 @@ uint16_t DMXNow_Receiver::dmxUniverse;
 esp_task_wdt_user_handle_t DMXNow_Receiver::wdt_handle;
 void (*DMXNow_Receiver::_receiveCallback)() = nullptr;
 DMXNow_Receiver::ESP_NOW_Peer_Class* DMXNow_Receiver::_peer = nullptr;
+volatile bool DMXNow_Receiver::_scanning = false;
+esp_timer_handle_t DMXNow_Receiver::_scanTimer = nullptr;
+SemaphoreHandle_t DMXNow_Receiver::_scanLock = nullptr;
 
 unsigned int DMXNow_Receiver::_rxCount = 0;
 unsigned int DMXNow_Receiver::_rxInvalid = 0;
@@ -36,6 +40,22 @@ void DMXNow_Receiver::_register_new_peer(const esp_now_recv_info_t *info, const 
     // The receiver will only process broadcast messages
     Serial.printf("Ignoring unicast message from " MACSTR, MAC2STR(info->src_addr));
     return;
+  }
+
+  if (_scanning) {
+    // Scanning: stop only for a DMXNow transmitter that sends this universe, on the channel the
+    // packet came in on (the scan timer may have moved on since).
+    dmxnow_header_t hdr;
+    if (dmxnow_check_packet(data, len, dmxUniverse, &hdr) != dmxnow_check_t::OK) {
+      return;
+    }
+    xSemaphoreTake(_scanLock, portMAX_DELAY);
+    _scanning = false;
+    esp_timer_stop(_scanTimer);
+    wifiChannel = info->rx_ctrl->channel;
+    esp_wifi_set_channel(wifiChannel, WIFI_SECOND_CHAN_NONE);
+    xSemaphoreGive(_scanLock);
+    Serial.printf("Scan: found a transmitter for universe %u on channel %u\n", dmxUniverse, wifiChannel);
   }
 
   Serial.printf("Unknown peer " MACSTR " sent a broadcast message\n", MAC2STR(info->src_addr));
@@ -62,6 +82,17 @@ DMXNow_Receiver::DMXNow_Receiver()
 {
 }
 
+// Scan timer (esp_timer task): move on to the next channel until a transmitter is found.
+void DMXNow_Receiver::_scanNextChannel(void *arg)
+{
+  xSemaphoreTake(_scanLock, portMAX_DELAY);
+  if (_scanning) {
+    wifiChannel = (wifiChannel >= DMXNOW_SCAN_CHANNEL_MAX) ? DMXNOW_SCAN_CHANNEL_MIN : wifiChannel + 1;
+    esp_wifi_set_channel(wifiChannel, WIFI_SECOND_CHAN_NONE);
+  }
+  xSemaphoreGive(_scanLock);
+}
+
 void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCallback)())
 {
   uint32_t esp_now_version;
@@ -70,8 +101,13 @@ void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCa
   // Callback
   _receiveCallback = receiveCallback;
 
-  // WiFi
-  wifiChannel = channel;
+  // WiFi. Channel 0: scan, starting on the first channel.
+  if (_scanLock == nullptr) {
+    _scanLock = xSemaphoreCreateMutex();
+  }
+  _scanning = (channel == 0);
+  wifiChannel = _scanning ? DMXNOW_SCAN_CHANNEL_MIN : channel;
+  dmxUniverse = universe;
   WiFi.mode(WIFI_STA);
   WiFi.setChannel(wifiChannel);
   if (debug) {
@@ -93,7 +129,11 @@ void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCa
   Serial.printf("Wi-Fi parameters:\n");
   Serial.printf("  Mode: STA\n");
   Serial.printf("  MAC Address: %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-  Serial.printf("  Channel: %d\n", wifiChannel);
+  if (_scanning) {
+    Serial.printf("  Channel: scanning %d-%d\n", DMXNOW_SCAN_CHANNEL_MIN, DMXNOW_SCAN_CHANNEL_MAX);
+  } else {
+    Serial.printf("  Channel: %d\n", wifiChannel);
+  }
 
   // ESP-Now
   esp_wifi_set_ps(WIFI_PS_NONE);
@@ -112,6 +152,14 @@ void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCa
   ESP_NOW.onNewPeer(_register_new_peer, &dmxBuffer);
 
   // Clear the DMX buffer
-  dmxUniverse = universe;
   memset(&dmxBuffer, 0x00, sizeof(dmxBuffer)); // Clear DMX buffer
+
+  if (_scanning) {
+    const esp_timer_create_args_t args = { .callback = _scanNextChannel, .name = "dmxnow_scan" };
+    if (_scanTimer == nullptr && esp_timer_create(&args, &_scanTimer) != ESP_OK) {
+      Serial.println("Failed to create the channel scan timer");
+      return;
+    }
+    esp_timer_start_periodic(_scanTimer, DMXNOW_SCAN_DWELL_MS * 1000ULL);
+  }
 }

@@ -14,6 +14,9 @@
 #include <esp_task_wdt.h>
 
 #define DMX_BUFSIZE                   512   // Total number of slots in a DMX universe
+#define DMXNOW_SCAN_CHANNEL_MIN         1   // begin() with channel 0 scans channels 1..13
+#define DMXNOW_SCAN_CHANNEL_MAX        13
+#define DMXNOW_SCAN_DWELL_MS          300   // per channel; transmitters send at least every 250 ms
 
 const uint8_t INVALID_MAC[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; 
 
@@ -35,7 +38,11 @@ class DMXNow_Receiver
   public:
     DMXNow_Receiver();
 
+    // channel 1..13, or 0: scan channels 1..13 (DMXNOW_SCAN_DWELL_MS each, over and over) until a
+    // transmitter sending this universe is heard, then stay on its channel (wifiChannel).
     void begin(uint8_t channel, uint16_t universe, void (*receiveCallback)());
+
+    bool scanning() const { return (_scanning); };   // begin() with channel 0, no transmitter found yet
 
     // DMX addresses are 1..512. Addresses outside that range read as 0.
     uint8_t getValue(unsigned int address) const { return dmxnow_get_slot(dmxBuffer, address); };
@@ -61,7 +68,11 @@ class DMXNow_Receiver
     // FIXME: We should either make the entire class static, or find a way to manage this better in instances.
     // Realistically we will NOT run two instances of ESP-Now on one ESP32....
     static void _register_new_peer(const esp_now_recv_info_t *info, const uint8_t *data, int len, void *arg);
+    static void _scanNextChannel(void *arg);
     static ESP_NOW_Peer_Class *_peer;
+    static volatile bool _scanning;
+    static esp_timer_handle_t _scanTimer;
+    static SemaphoreHandle_t _scanLock;   // scan timer vs. receive callback: channel changes
 
 
     static unsigned int _rxCount;         // Number of frames received
