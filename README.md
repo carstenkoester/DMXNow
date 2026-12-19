@@ -19,7 +19,8 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
   PHY rate can be changed while running.
 - [`transmitter/`](transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
   over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500) or an Olimex
-  ESP32-POE-ISO; WiFi channel and PHY rate are set over Bluetooth LE. Needs the libraries
+  ESP32-POE-ISO; universe, WiFi channel, PHY rate and an optional static IP address (DHCP
+  otherwise) are set over Bluetooth LE. Needs the libraries
   [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (Waveshare only) Ethernet.
 - The packet format ([PROTOCOL.md](PROTOCOL.md)), with the parsing and checks in plain C++
   (`DMXNow_Packet.h`, native unit tests in `test/`: `pio test -e native`).
@@ -32,7 +33,7 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
 DMXNow_Receiver receiver;
 
 void setup() {
-  receiver.begin(11, 1, nullptr);   // WiFi channel, universe, optional callback per packet
+  receiver.begin(1, 1, nullptr);    // WiFi channel, universe, optional callback per packet
 }
 
 void loop() {
@@ -46,7 +47,7 @@ void loop() {
 DMXNow_Transmitter transmitter;
 
 void setup() {
-  transmitter.begin(11, 1);         // WiFi channel, universe
+  transmitter.begin(1, 1);          // WiFi channel, universe
 }
 
 void loop() {
@@ -155,7 +156,9 @@ code other than 0x00 (null start code). Packets for other universes are counted,
 
 ## WiFi channel
 
-Transmitter and receivers must use the same WiFi channel (see PROTOCOL.md). `DMXNow_Transmitter::setChannel()` moves
+Transmitter and receivers must use the same WiFi channel (see PROTOCOL.md). Out of the box both
+use channel 1 and universe 1 (`DMXNOW_DEFAULT_WIFI_CHANNEL`, `DMXNOW_DEFAULT_UNIVERSE` in
+`DMXNow.h`), so a transmitter and a receiver with default settings work together. `DMXNow_Transmitter::setChannel()` moves
 a running transmitter to another channel. The bundled transmitter sketch (`transmitter/`) keeps
 its channel as a BLEConfig item ("Wifi Channel", configurable for 60 s after boot) and applies a
 change immediately. Pick the channel per venue: on the bench, a nearby device reserving channel
