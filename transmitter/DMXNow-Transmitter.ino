@@ -14,19 +14,19 @@
 // Olimex ESP32-POE-ISO (LAN8720 on the ESP32's internal Ethernet MAC). Board "OLIMEX
 // ESP32-PoE-ISO"; the default partition scheme fits (about 1.2 MB of its 1.25 MB app partition).
 //
-// The sACN universe it listens to, and the DMXNow universe it sends, is UNIVERSE below (15).
-//
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
-// stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with three items:
-//   "Wifi Channel"   1-13, default ESPNOW_WIFI_CHANNEL. Receivers have their own "Wifi Channel"
-//                    item and must be set to the same channel.
+// stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with these items:
+//   "DMX Universe"   1-63999, default DMXNOW_DEFAULT_UNIVERSE (1): the sACN universe it listens
+//                    to, and the DMXNow universe it sends. Used from the next boot.
+//   "Wifi Channel"   1-13, default DMXNOW_DEFAULT_WIFI_CHANNEL (1). Receivers have their own
+//                    "Wifi Channel" item and must be set to the same channel.
 //   "PHY Rate Index" 0-27, default 3 (802.11b 11 Mbps): index into PHY_RATES below. Receivers
 //                    accept any rate. The mapping and the recommended choices are in README.md.
 //   "Repeat Changes" 0/1, default 0: send each change twice, the second time DMXNOW_REPEAT_DELAY_MS
 //                    later. Recovers changes lost to short disturbances on air; doubles the
 //                    airtime while values change. See README.md.
 // Values are stored in flash and used at the next boot; a change while running applies
-// immediately.
+// immediately (except the universe).
 
 // Wired Ethernet related
 #include "TransmitterEthernet.h"
@@ -42,13 +42,12 @@
 /*
  * Definitions
  */
-#define ESPNOW_WIFI_CHANNEL             11    // Default; configurable over BLE (see top)
 #define WIFI_CHANNEL_MIN                1
 #define WIFI_CHANNEL_MAX                13    // 14 would need the WiFi country set to JP
+#define UNIVERSE_MIN                    1     // sACN (E1.31) universes 1..63999
+#define UNIVERSE_MAX                    63999
 #define BLE_CONFIG_SECONDS              60
 #define DEFAULT_PHY_RATE_INDEX          3     // 802.11b 11 Mbps
-
-#define UNIVERSE                        15
 
 /*
  * Runtime
@@ -90,7 +89,8 @@ static const phy_rate_t PHY_RATES[] = {
 };
 static constexpr unsigned int PHY_RATE_COUNT = sizeof(PHY_RATES) / sizeof(PHY_RATES[0]);
 
-BLEUIntConfigItem wifiChannel("Wifi Channel", ESPNOW_WIFI_CHANNEL, WIFI_CHANNEL_MIN, WIFI_CHANNEL_MAX);
+BLEUIntConfigItem universe("DMX Universe", DMXNOW_DEFAULT_UNIVERSE, UNIVERSE_MIN, UNIVERSE_MAX);
+BLEUIntConfigItem wifiChannel("Wifi Channel", DMXNOW_DEFAULT_WIFI_CHANNEL, WIFI_CHANNEL_MIN, WIFI_CHANNEL_MAX);
 BLEUIntConfigItem phyRateIndex("PHY Rate Index", DEFAULT_PHY_RATE_INDEX, 0, PHY_RATE_COUNT - 1);
 unsigned int phyRateApplied = DEFAULT_PHY_RATE_INDEX;
 BLEUIntConfigItem repeatChanges("Repeat Changes", 0, 0, 1);
@@ -139,6 +139,7 @@ void setup() {
   Serial.println("Program start");
 
   config.begin("DMXNow-TX");
+  config.addItem(universe);
   config.addItem(wifiChannel);
   config.addItem(phyRateIndex);
   config.addItem(repeatChanges);
@@ -147,7 +148,8 @@ void setup() {
 
   applyPhyRate(phyRateIndex.value());
   transmitter.setRepeat(repeatChanges.value() != 0);
-  transmitter.begin(wifiChannel.value(), UNIVERSE);
+  Serial.printf("Universe %u (sACN in, DMXNow out)\n", universe.value());
+  transmitter.begin(wifiChannel.value(), universe.value());
 
   ethernetBegin();
 
@@ -155,7 +157,7 @@ void setup() {
   recv.callbackSource(newSource);
 //  recv.callbackFramerate(framerate);
   recv.callbackTimeout(timeOut);
-  recv.begin(UNIVERSE);
+  recv.begin(universe.value());
   Serial.println("sACN start");
 
   last_status = millis();
