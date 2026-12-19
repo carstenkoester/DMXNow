@@ -13,7 +13,10 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
 ## What's in this library
 
 - `DMXNow_Receiver`: receives one universe, keeps a 512-slot DMX buffer, locks onto the first
-  transmitter it hears. Reception counters (packets, invalid, sequence gaps, wrong universe).
+  transmitter it hears. Reception counters (packets, invalid, sequence gaps, wrong universe) and
+  the RSSI of the last packet (`rssi()`). It uses the WiFi driver and ESP-NOW directly, without
+  Arduino's WiFi and ESP_NOW libraries: no IP stack is linked in, which leaves ~200 KB more room
+  for the sketch (as long as the sketch itself does not use WiFi).
 - `DMXNow_Transmitter`: sends one universe. Every change is sent at once (`setValue` /
   `setValues`), and the universe is repeated every 250 ms when nothing changes. WiFi channel and
   PHY rate can be changed while running.
@@ -155,7 +158,10 @@ code other than 0x00 (null start code). Packets for other universes are counted,
 
 ## WiFi channel
 
-Transmitter and receivers must use the same WiFi channel (see PROTOCOL.md). `DMXNow_Transmitter::setChannel()` moves
+Transmitter and receivers must use the same WiFi channel (see PROTOCOL.md). A receiver can also
+find it by itself: `begin()` with channel 0 scans channels 1-13 (300 ms each, over and over) until
+it hears a transmitter sending its universe, then stays on that channel (`wifiChannel`). A full
+pass takes about 4 s. The channel found is not stored: the next boot scans again. `DMXNow_Transmitter::setChannel()` moves
 a running transmitter to another channel. The bundled transmitter sketch (`transmitter/`) keeps
 its channel as a BLEConfig item ("Wifi Channel", configurable for 60 s after boot) and applies a
 change immediately. Pick the channel per venue: on the bench, a nearby device reserving channel
