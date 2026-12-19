@@ -19,7 +19,8 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
   PHY rate can be changed while running.
 - [`transmitter/`](transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
   over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500) or an Olimex
-  ESP32-POE-ISO; universe, WiFi channel and PHY rate are set over Bluetooth LE. Needs the libraries
+  ESP32-POE-ISO; universe, WiFi channel, PHY rate and an optional static IP address (DHCP
+  otherwise) are set over Bluetooth LE. Needs the libraries
   [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (Waveshare only) Ethernet.
 - The packet format ([PROTOCOL.md](PROTOCOL.md)), with the parsing and checks in plain C++
   (`DMXNow_Packet.h`, native unit tests in `test/`: `pio test -e native`).
