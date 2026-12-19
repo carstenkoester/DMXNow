@@ -9,9 +9,10 @@
 #include "Arduino.h"
 #include "DMXNow.h"
 #include "DMXNow_Slots.h"
-#include "ESP32_NOW.h"
 
+#include <esp_now.h>
 #include <esp_task_wdt.h>
+#include <esp_timer.h>
 
 #define DMX_BUFSIZE                   512   // Total number of slots in a DMX universe
 #define DMXNOW_SCAN_CHANNEL_MIN         1   // begin() with channel 0 scans channels 1..13
@@ -20,21 +21,10 @@
 
 const uint8_t INVALID_MAC[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; 
 
+// Uses the WiFi driver and ESP-NOW directly (esp_wifi, esp_now), not Arduino's WiFi and ESP_NOW
+// libraries: a receiver needs no IP stack, and without them the firmware is ~200 KB smaller.
 class DMXNow_Receiver
 {
-  class ESP_NOW_Peer_Class : public ESP_NOW_Peer {
-    public:
-      ESP_NOW_Peer_Class(const uint8_t *mac_addr, uint8_t channel, wifi_interface_t iface, const uint8_t *lmk, uint8_t* dmxBuffer);    
-      ~ESP_NOW_Peer_Class() {}
-      
-      bool add_peer();
-      void onReceive(const uint8_t *data, size_t len, bool broadcast);
-    
-    private:
-      uint8_t* _dmxBuffer;
-      static uint16_t _expected_sequence;
-  };
-
   public:
     DMXNow_Receiver();
 
@@ -48,8 +38,9 @@ class DMXNow_Receiver
     uint8_t getValue(unsigned int address) const { return dmxnow_get_slot(dmxBuffer, address); };
     void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { dmxnow_get_slots(dmxBuffer, startAddress, length, buffer); };
 
-    const bool isLocked() const { return((_peer != nullptr) && (_rxCount > 3)); }; // Wait for at least three valid packets before declaring victory
-    const unsigned char* getXmtr() const { return (_peer ? _peer->addr() : (const unsigned char*) &INVALID_MAC); };
+    const bool isLocked() const { return(_haveXmtr && (_rxCount > 3)); }; // Wait for at least three valid packets before declaring victory
+    const unsigned char* getXmtr() const { return (_haveXmtr ? _xmtr : (const unsigned char*) &INVALID_MAC); };
+    int rssi() const { return (_rssi); };   // dBm, of the last packet from the transmitter (0: none yet)
 
     unsigned int rxCount() const { return (_rxCount); };
     unsigned int rxInvalid() const { return (_rxInvalid); };
@@ -67,9 +58,16 @@ class DMXNow_Receiver
   private:
     // FIXME: We should either make the entire class static, or find a way to manage this better in instances.
     // Realistically we will NOT run two instances of ESP-Now on one ESP32....
-    static void _register_new_peer(const esp_now_recv_info_t *info, const uint8_t *data, int len, void *arg);
+    static void _onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len);
+    static void _lockTransmitter(const esp_now_recv_info_t *info, const uint8_t *data, int len);
     static void _scanNextChannel(void *arg);
-    static ESP_NOW_Peer_Class *_peer;
+    static void _fail(const char* what, esp_err_t err);
+
+    static uint8_t* _dmxBuffer;           // dmxBuffer of the instance that called begin()
+    static uint8_t _xmtr[6];              // the transmitter this receiver locked to
+    static volatile bool _haveXmtr;
+    static volatile int _rssi;
+    static uint16_t _expectedSequence;
     static volatile bool _scanning;
     static esp_timer_handle_t _scanTimer;
     static SemaphoreHandle_t _scanLock;   // scan timer vs. receive callback: channel changes
