@@ -10,6 +10,7 @@
 
 #include "Arduino.h"
 #include "DMXNow.h"
+#include "DMXNow_Slots.h"
 #include "ESP32_NOW.h"
 
 #include <esp_task_wdt.h>
@@ -39,8 +40,10 @@ class DMXNow_Transmitter
     // channel, or if the WiFi driver refuses it.
     bool setChannel(uint8_t channel);
 
-    const uint8_t getValue(unsigned int address) const { return (dmxNowPacket.payload[address]); };
-    const void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { memcpy(buffer, &dmxNowPacket.payload[startAddress], length); };
+    // DMX addresses are 1..512, as on the receiver (DMXNow_Slots.h). Reads outside that range
+    // give 0; writes that reach outside it change nothing and return false.
+    uint8_t getValue(unsigned int address) const { return dmxnow_get_slot(dmxBuffer, address); };
+    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { dmxnow_get_slots(dmxBuffer, startAddress, length, buffer); };
 
     bool setValue(unsigned int address, unsigned char value);                     // Return true if changed
     bool setValues(unsigned int startAddress, unsigned int length, void* buffer); // Return true if changed
