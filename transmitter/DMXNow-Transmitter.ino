@@ -20,6 +20,10 @@
 //                    to, and the DMXNow universe it sends. Used from the next boot.
 //   "Wifi Channel"   1-13, default DMXNOW_DEFAULT_WIFI_CHANNEL (1). Receivers have their own
 //                    "Wifi Channel" item and must be set to the same channel.
+//   "IP Address"     the Ethernet address, e.g. "2.0.0.50"; empty (default) = DHCP. Lighting
+//                    networks often have no DHCP server. Used from the next boot.
+//   "Netmask"        e.g. "255.0.0.0"; empty = the class default for the address (10.x.x.x and
+//                    2.x.x.x: 255.0.0.0). Used with "IP Address", from the next boot.
 //   "PHY Rate Index" 0-27, default 3 (802.11b 11 Mbps): index into PHY_RATES below. Receivers
 //                    accept any rate. The mapping and the recommended choices are in README.md.
 //   "Repeat Changes" 0/1, default 0: send each change twice, the second time DMXNOW_REPEAT_DELAY_MS
@@ -94,6 +98,34 @@ BLEUIntConfigItem wifiChannel("Wifi Channel", DMXNOW_DEFAULT_WIFI_CHANNEL, WIFI_
 BLEUIntConfigItem phyRateIndex("PHY Rate Index", DEFAULT_PHY_RATE_INDEX, 0, PHY_RATE_COUNT - 1);
 unsigned int phyRateApplied = DEFAULT_PHY_RATE_INDEX;
 BLEUIntConfigItem repeatChanges("Repeat Changes", 0, 0, 1);
+BLEStringConfigItem ipAddress("IP Address", "", 15);
+BLEStringConfigItem netmask("Netmask", "", 15);
+
+// "IP Address" / "Netmask" -> the static address and netmask, or INADDR_NONE for DHCP.
+// A netmask left empty gets the classful default (A 255.0.0.0, B 255.255.0.0, C 255.255.255.0).
+void staticAddress(IPAddress& ip, IPAddress& mask)
+{
+  ip = INADDR_NONE;
+  mask = INADDR_NONE;
+  if (ipAddress.value().empty()) {
+    return;
+  }
+  IPAddress parsed;
+  if (!parsed.fromString(ipAddress.value().c_str()) || parsed == INADDR_NONE) {
+    Serial.printf("IP Address \"%s\" is not an IPv4 address, using DHCP\n", ipAddress.value().c_str());
+    return;
+  }
+  IPAddress parsedMask;
+  if (netmask.value().empty()) {
+    parsedMask = parsed[0] < 128 ? IPAddress(255, 0, 0, 0) : parsed[0] < 192 ? IPAddress(255, 255, 0, 0) : IPAddress(255, 255, 255, 0);
+  } else if (!parsedMask.fromString(netmask.value().c_str())) {
+    Serial.printf("Netmask \"%s\" is not valid, using DHCP\n", netmask.value().c_str());
+    return;
+  }
+  ip = parsed;
+  mask = parsedMask;
+  Serial.printf("Static IP address %s, netmask %s\n", ip.toString().c_str(), mask.toString().c_str());
+}
 
 // Apply PHY_RATES[index]; before begin() it is stored and used by begin().
 void applyPhyRate(unsigned int index)
@@ -144,6 +176,8 @@ void setup() {
   config.addItem(wifiChannel);
   config.addItem(phyRateIndex);
   config.addItem(repeatChanges);
+  config.addItem(ipAddress);
+  config.addItem(netmask);
   config.advertise();
   Serial.printf("BLE name: %s (configuration for %d s after boot)\n", config.getName().c_str(), BLE_CONFIG_SECONDS);
 
@@ -152,7 +186,9 @@ void setup() {
   Serial.printf("Universe %u (sACN in, DMXNow out)\n", universe.value());
   transmitter.begin(wifiChannel.value(), universe.value());
 
-  ethernetBegin();
+  IPAddress ip, mask;
+  staticAddress(ip, mask);
+  ethernetBegin(ip, mask);
 
   recv.callbackDMX(receiveSACN);
   recv.callbackSource(newSource);
