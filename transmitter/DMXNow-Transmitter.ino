@@ -139,6 +139,7 @@ void setup() {
   Serial.println("Program start");
 
   config.begin("DMXNow-TX");
+  config.setTimeout(BLE_CONFIG_SECONDS, [] { Serial.println("Disabling Bluetooth configuration"); });
   config.addItem(wifiChannel);
   config.addItem(phyRateIndex);
   config.addItem(repeatChanges);
@@ -165,11 +166,7 @@ void setup() {
 void loop() {
   recv.update();
 
-  config.loop();
-  if (config.active() && !config.connected() && millis() > BLE_CONFIG_SECONDS * 1000UL) {
-    Serial.println("Disabling Bluetooth configuration");
-    config.end();
-  }
+  config.loop();   // closes the configuration window after BLE_CONFIG_SECONDS
   static unsigned int channelTried = 0;  // don't retry a refused value every loop
   if (wifiChannel.value() != transmitter.wifiChannel && wifiChannel.value() != channelTried) {
     channelTried = wifiChannel.value();
