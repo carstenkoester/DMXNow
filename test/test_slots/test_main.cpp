@@ -76,6 +76,68 @@ void test_get_slots_zero_length() {
   TEST_ASSERT_EQUAL_HEX8(0x55, out[0]);
 }
 
+// --- writes (transmitter side) ---
+
+static uint8_t in[600];
+
+static void expect_guards_untouched() {
+  for (unsigned i = 0; i < 4; i++) {
+    TEST_ASSERT_EQUAL_HEX8(0xEE, mem[i]);
+    TEST_ASSERT_EQUAL_HEX8(0xEE, mem[4 + DMXNOW_SLOTS + i]);
+  }
+}
+
+void test_set_slot_in_range() {
+  TEST_ASSERT_TRUE(dmxnow_set_slot(buf, 1, 0xA1));
+  TEST_ASSERT_TRUE(dmxnow_set_slot(buf, 512, 0xA2));
+  TEST_ASSERT_EQUAL_HEX8(0xA1, buf[0]);
+  TEST_ASSERT_EQUAL_HEX8(0xA2, buf[511]);
+  expect_guards_untouched();
+}
+
+void test_set_slot_unchanged_returns_false() {
+  TEST_ASSERT_FALSE(dmxnow_set_slot(buf, 60, 60));   // slot 60 already holds 60
+}
+
+// Regression: setValue(0, v) wrote the start code; addresses > 512 were the only check.
+void test_set_slot_out_of_range_writes_nothing() {
+  TEST_ASSERT_FALSE(dmxnow_set_slot(buf, 0, 0xA3));
+  TEST_ASSERT_FALSE(dmxnow_set_slot(buf, 513, 0xA3));
+  TEST_ASSERT_FALSE(dmxnow_set_slot(buf, UINT_MAX, 0xA3));
+  expect_guards_untouched();
+}
+
+void test_set_slots_in_range() {
+  memset(in, 0xB0, sizeof(in));
+  TEST_ASSERT_TRUE(dmxnow_set_slots(buf, 60, 5, in));
+  TEST_ASSERT_EQUAL_HEX8(59, buf[58]);       // slot 59 untouched
+  for (unsigned a = 60; a < 65; a++) TEST_ASSERT_EQUAL_HEX8(0xB0, buf[a - 1]);
+  TEST_ASSERT_EQUAL_HEX8(65, buf[64]);       // slot 65 untouched
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 60, 5, in));   // same values again: unchanged
+}
+
+void test_set_slots_whole_universe() {
+  memset(in, 0xB1, sizeof(in));
+  TEST_ASSERT_TRUE(dmxnow_set_slots(buf, 1, DMXNOW_SLOTS, in));
+  TEST_ASSERT_EACH_EQUAL_HEX8(0xB1, buf, DMXNOW_SLOTS);
+  expect_guards_untouched();
+}
+
+// Regression: startAddress 0 overwrote the start code; a large startAddress wrapped the
+// 32-bit check (startAddress + length - 1 > 512) and memcpy wrote far outside the packet.
+void test_set_slots_out_of_range_writes_nothing() {
+  memset(in, 0xB2, sizeof(in));
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 0, 3, in));
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 510, 4, in));        // 510..513: partly outside
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 513, 1, in));
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 1, 513, in));
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, UINT_MAX, 2, in));   // wraps in 32 bit
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 2, UINT_MAX, in));
+  TEST_ASSERT_FALSE(dmxnow_set_slots(buf, 1, 0, in));
+  for (unsigned n = 1; n <= DMXNOW_SLOTS; n++) TEST_ASSERT_EQUAL_HEX8((uint8_t)n, buf[n - 1]);
+  expect_guards_untouched();
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_get_slot_in_range);
@@ -86,5 +148,11 @@ int main() {
   RUN_TEST(test_get_slots_entirely_out_of_range);
   RUN_TEST(test_get_slots_whole_universe_and_more);
   RUN_TEST(test_get_slots_zero_length);
+  RUN_TEST(test_set_slot_in_range);
+  RUN_TEST(test_set_slot_unchanged_returns_false);
+  RUN_TEST(test_set_slot_out_of_range_writes_nothing);
+  RUN_TEST(test_set_slots_in_range);
+  RUN_TEST(test_set_slots_whole_universe);
+  RUN_TEST(test_set_slots_out_of_range_writes_nothing);
   return UNITY_END();
 }

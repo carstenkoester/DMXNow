@@ -28,6 +28,8 @@ unsigned long DMXNow_Transmitter::_txMillis;
 
 
 DMXNow_Transmitter::DMXNow_Transmitter()
+  : dmxNowPacket{},
+    dmxBuffer(&dmxNowPacket.payload[1])   // the DMX slots: payload[0] is the start code
 {
 }
 
@@ -98,9 +100,6 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
 
   memset(&dmxNowPacket.payload, 0x00, DMX_BUFSIZE_WITH_START_CODE);
 
-  // Pointer to the actual DMX slots
-  dmxBuffer = &dmxNowPacket.payload[1];
-
   // Start the output task
   xTaskCreatePinnedToCore(
     _startDMXTransmitThread, /* Function to implement the task */
@@ -125,28 +124,17 @@ bool DMXNow_Transmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rat
 }
 
 bool DMXNow_Transmitter::setValue(unsigned int address, uint8_t value) {
-  if (address > 512) {
+  if (!dmxnow_set_slot(dmxBuffer, address, value)) {
     return false;
   }
-
-  if (dmxNowPacket.payload[address] == value) {
-    return false;
-  }
-
-  dmxNowPacket.payload[address] = value;
   _transmit(true);
   return true;
 }
 
 bool DMXNow_Transmitter::setValues(unsigned int startAddress, unsigned int length, void* buffer) {
-  if (startAddress + length - 1 > 512) {
+  if (!dmxnow_set_slots(dmxBuffer, startAddress, length, buffer)) {
     return false;
   }
-  if (memcmp(&dmxNowPacket.payload[startAddress], buffer, length) == 0) {
-    return false;
-  }
-
-  memcpy(&dmxNowPacket.payload[startAddress], buffer, length);
   _transmit(true);
   return true;
 }
