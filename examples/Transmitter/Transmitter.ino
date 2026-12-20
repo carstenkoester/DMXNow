@@ -6,7 +6,7 @@
  *
  * Every change is sent at once; the transmitter also repeats the universe every 250 ms when
  * nothing changes. For a real transmitter (sACN over Ethernet in, DMXNow out) see
- * transmitter/DMXNow-Transmitter.ino in this library.
+ * DMXNow-Transmitter/DMXNow-Transmitter.ino in this library.
  */
 #include <DMXNow_Transmitter.h>
 
