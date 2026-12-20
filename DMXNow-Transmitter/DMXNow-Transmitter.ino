@@ -18,8 +18,8 @@
 // stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with these items:
 //   "DMX Universe"   1-63999, default DMXNOW_DEFAULT_UNIVERSE (1): the sACN universe it listens
 //                    to, and the DMXNow universe it sends. Used from the next boot.
-//   "Wifi Channel"   1-13, default DMXNOW_DEFAULT_WIFI_CHANNEL (1). Receivers have their own
-//                    "Wifi Channel" item and must be set to the same channel.
+//   "Wifi Channel"   1-13, default DMXNOW_DEFAULT_WIFI_CHANNEL (1). A receiver either uses the
+//                    same channel or scans for it (receiver channel 0, see README.md).
 //   "IP Address"     the Ethernet address, e.g. "2.0.0.50"; empty (default) = DHCP. Lighting
 //                    networks often have no DHCP server. Used from the next boot.
 //   "Netmask"        e.g. "255.0.0.0"; empty = the class default for the address (10.x.x.x and
