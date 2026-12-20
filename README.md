@@ -20,7 +20,7 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
 - `DMXNow_Transmitter`: sends one universe. Every change is sent at once (`setValue` /
   `setValues`), and the universe is repeated every 250 ms when nothing changes. WiFi channel and
   PHY rate can be changed while running.
-- [`transmitter/`](transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
+- [`DMXNow-Transmitter/`](DMXNow-Transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
   over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500) or an Olimex
   ESP32-POE-ISO; universe, WiFi channel, PHY rate and an optional static IP address (DHCP
   otherwise) are set over Bluetooth LE. Needs the libraries
@@ -87,7 +87,7 @@ it; call it before or after `begin()`). Receivers accept any rate. Measured on a
 channel, OFDM rates (802.11g, HT) lost about 2-3% of packets and the 802.11b rates 0-0.7%.
 A full-universe packet takes ~0.51 ms of air at 11 Mbps (HT20 MCS1 SGI: ~0.36 ms).
 
-The bundled transmitter sketch (`transmitter/`) selects the rate with the BLEConfig item
+The bundled transmitter sketch (`DMXNow-Transmitter/`) selects the rate with the BLEConfig item
 "PHY Rate Index" (default 3). A change applies immediately.
 
 **Recommended:** **3** (11 Mbps) normally. **0-2** trade airtime for robustness: try them when
@@ -166,7 +166,7 @@ also find the channel by itself: `begin()` with channel 0 scans channels 1-13 (3
 and over) until it hears a transmitter sending its universe, then stays on that channel
 (`wifiChannel`). A full pass takes about 4 s. The channel found is not stored: the next boot scans
 again. `DMXNow_Transmitter::setChannel()` moves
-a running transmitter to another channel. The bundled transmitter sketch (`transmitter/`) keeps
+a running transmitter to another channel. The bundled transmitter sketch (`DMXNow-Transmitter/`) keeps
 its channel as a BLEConfig item ("Wifi Channel", configurable for 60 s after boot) and applies a
 change immediately. Pick the channel per venue: on the bench, a nearby device reserving channel
 11 for 31 ms every 102.4 ms (CTS-to-self) delayed ~35% of packets by up to 31 ms; on a quiet
