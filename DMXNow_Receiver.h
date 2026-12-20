@@ -36,7 +36,10 @@ class DMXNow_Receiver
 
     // DMX addresses are 1..512. Addresses outside that range read as 0.
     uint8_t getValue(unsigned int address) const { return dmxnow_get_slot(dmxBuffer, address); };
-    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { dmxnow_get_slots(dmxBuffer, startAddress, length, buffer); };
+    // Copies slots that all come from the same packet: the receive callback (core 0) cannot
+    // write the buffer while this copies. Read several slots with one getValues() call, not
+    // with getValue() one by one, when they must belong together (e.g. the pixels of a strip).
+    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const;
 
     const bool isLocked() const { return(_haveXmtr && (_rxCount > 3)); }; // Wait for at least three valid packets before declaring victory
     const unsigned char* getXmtr() const { return (_haveXmtr ? _xmtr : (const unsigned char*) &INVALID_MAC); };
@@ -64,6 +67,7 @@ class DMXNow_Receiver
     static void _fail(const char* what, esp_err_t err);
 
     static uint8_t* _dmxBuffer;           // dmxBuffer of the instance that called begin()
+    static portMUX_TYPE _bufferLock;      // receive callback (writes) vs. getValues() (reads)
     static uint8_t _xmtr[6];              // the transmitter this receiver locked to
     static volatile bool _haveXmtr;
     static volatile int _rssi;

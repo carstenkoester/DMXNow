@@ -25,6 +25,7 @@ uint16_t DMXNow_Receiver::dmxUniverse;
 esp_task_wdt_user_handle_t DMXNow_Receiver::wdt_handle;
 void (*DMXNow_Receiver::_receiveCallback)() = nullptr;
 uint8_t* DMXNow_Receiver::_dmxBuffer = nullptr;
+portMUX_TYPE DMXNow_Receiver::_bufferLock = portMUX_INITIALIZER_UNLOCKED;
 uint8_t DMXNow_Receiver::_xmtr[6];
 volatile bool DMXNow_Receiver::_haveXmtr = false;
 volatile int DMXNow_Receiver::_rssi = 0;
@@ -38,6 +39,13 @@ unsigned int DMXNow_Receiver::_rxInvalid = 0;
 unsigned int DMXNow_Receiver::_rxOverruns = 0;
 unsigned int DMXNow_Receiver::_rxSeqErrors = 0;
 unsigned int DMXNow_Receiver::_rxWrongUniverse = 0;
+
+void DMXNow_Receiver::getValues(unsigned int startAddress, unsigned int length, void* buffer) const
+{
+  portENTER_CRITICAL(&_bufferLock);
+  dmxnow_get_slots(dmxBuffer, startAddress, length, buffer);
+  portEXIT_CRITICAL(&_bufferLock);
+}
 
 // ESP-NOW receive callback (WiFi task). The receiver only processes broadcasts, and after the first
 // one only those from the transmitter it locked to.
@@ -76,7 +84,9 @@ void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t 
     }
   }
 
+  portENTER_CRITICAL(&_bufferLock);
   dmxnow_apply_packet(_dmxBuffer, data, &hdr);
+  portEXIT_CRITICAL(&_bufferLock);
 
   // Housekeeping: Invoke callback function, reset WDT, increment statistics
   if (_receiveCallback) {
