@@ -2,7 +2,7 @@
 // Example code: use, copy and change it freely, no conditions (see examples/LICENSE).
 
 /*
- * DMXNow receiver example: receive DMX universe 1 on WiFi channel 11 and print the first
+ * DMXNow receiver example: receive DMX universe 1 on WiFi channel 1 and print the first
  * channels whenever a packet arrives (at most every 100 ms).
  *
  * The receiver locks onto the first DMXNow transmitter it hears, and from then on feeds the

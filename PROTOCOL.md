@@ -20,7 +20,8 @@ in RFC 2119.
   are not acknowledged or retried: a receiver can miss frames, and the protocol is designed so
   that a missed frame is corrected by the next one.
 - Transmitter and receivers MUST use the same WiFi channel. The protocol does not select or
-  announce a channel; it is configured on each device.
+  announce a channel: it is configured on each device, or a receiver finds it by scanning the
+  channels for its transmitter's packets.
 - A transmitter MAY send at any PHY rate. Receivers SHOULD accept any rate.
 
 ## Packet format

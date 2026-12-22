@@ -47,7 +47,6 @@ class DMXNow_Receiver
 
     unsigned int rxCount() const { return (_rxCount); };
     unsigned int rxInvalid() const { return (_rxInvalid); };
-    unsigned int rxOverruns() const { return (_rxOverruns); };
     unsigned int rxSeqErrors() const { return (_rxSeqErrors); };
     unsigned int rxWrongUniverse() const { return (_rxWrongUniverse); };
 
@@ -59,8 +58,7 @@ class DMXNow_Receiver
 
   
   private:
-    // FIXME: We should either make the entire class static, or find a way to manage this better in instances.
-    // Realistically we will NOT run two instances of ESP-Now on one ESP32....
+    // Static, because ESP-NOW has one receive callback: only one receiver per device is supported.
     static void _onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len);
     static void _lockTransmitter(const esp_now_recv_info_t *info, const uint8_t *data, int len);
     static void _scanNextChannel(void *arg);
@@ -79,7 +77,6 @@ class DMXNow_Receiver
 
     static unsigned int _rxCount;         // Number of frames received
     static unsigned int _rxInvalid;       // Number of frames with invalid header
-    static unsigned int _rxOverruns;      // Number of times RF24 returned FifoFull when we were processing a frame 
     static unsigned int _rxSeqErrors;     // Number of times we detected a gap in sequence numbers
     static unsigned int _rxWrongUniverse; // Number of packets received on a different DMX universe
 

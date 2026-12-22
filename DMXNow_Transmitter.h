@@ -13,9 +13,7 @@
 #include "DMXNow_Slots.h"
 #include "ESP32_NOW.h"
 
-#include <esp_task_wdt.h>
-
-#define DMX_BUFSIZE                   512   // Total number of slots in a DMX universe, exluding start code
+#define DMX_BUFSIZE                   512   // Total number of slots in a DMX universe, excluding start code
 #define DMX_BUFSIZE_WITH_START_CODE   513   // DMX start code plus total number of slots in a DMX universe
 #define DMXNOW_REPEAT_DELAY_MS          5   // Default delay of the repeat of a change (setRepeat)
 
@@ -71,7 +69,6 @@ class DMXNow_Transmitter
     static unsigned char wifiChannel;
 
   private:
-    static void _register_new_peer(const esp_now_recv_info_t *info, const uint8_t *data, int len, void *arg);
     bool _transmit(bool changed);
     bool _send(bool changed);             // _transmit() without the lock
     void _transmitRepeatIfDue();
@@ -82,7 +79,6 @@ class DMXNow_Transmitter
     static unsigned int _txFail;          // Number of send failures
     static unsigned long _txMillis;       // Timestamp of last transmission
 
-    static esp_task_wdt_user_handle_t wdt_handle;
     static void (*_transmitCallback)();
 
     void _dmxTransmitLoop();

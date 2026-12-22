@@ -9,10 +9,12 @@
 // Module" but you should manually specify a few other board options.
 // USB CDC On Boot should be "Enabled",
 // Flash Size should be "16MB (128Mb)",
-// and PSRAM should be "OPI PSRAM". The default partition scheme fits.
+// PSRAM should be "OPI PSRAM",
+// and Partition Scheme should be "Minimal SPIFFS (1.9MB APP with OTA)".
 //
 // Olimex ESP32-POE-ISO (LAN8720 on the ESP32's internal Ethernet MAC). Board "OLIMEX
-// ESP32-PoE-ISO"; the default partition scheme fits (about 1.2 MB of its 1.25 MB app partition).
+// ESP32-PoE-ISO", Partition Scheme "Minimal SPIFFS (1.9MB APP with OTA)" (the sketch nearly fills
+// the default scheme's app partition).
 //
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
 // stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with these items:
@@ -29,8 +31,8 @@
 //   "Repeat Changes" 0/1, default 0: send each change twice, the second time DMXNOW_REPEAT_DELAY_MS
 //                    later. Recovers changes lost to short disturbances on air; doubles the
 //                    airtime while values change. See README.md.
-// Values are stored in flash and used at the next boot; a change while running applies
-// immediately (except the universe).
+// Values are stored in flash. A change of the channel, the rate or Repeat Changes applies
+// immediately; the universe, IP address and netmask are used from the next boot.
 
 // Wired Ethernet related
 #include "TransmitterEthernet.h"
@@ -150,13 +152,8 @@ void receiveSACN() {
 }
 
 void newSource() {
-  Serial.print("new soure name: ");
+  Serial.print("new source name: ");
   Serial.println(recv.name());
-}
-
-void framerate() {
-  Serial.print("Framerate fps: ");
-  Serial.println(recv.framerate());
 }
 
 void timeOut() {
@@ -192,7 +189,6 @@ void setup() {
 
   recv.callbackDMX(receiveSACN);
   recv.callbackSource(newSource);
-//  recv.callbackFramerate(framerate);
   recv.callbackTimeout(timeOut);
   recv.begin(universe.value());
   Serial.println("sACN start");
@@ -227,7 +223,9 @@ void loop() {
   }
 
   if (millis() > last_status+1000) {
-    Serial.printf("SACN Rx %d Sent %d fail %d (%0.03f%%) ch %u rate %u repeat %d rep %u\n", SACNRxCount, transmitter.txCount(), transmitter.txFail(), float(transmitter.txFail())/float(transmitter.txCount()), transmitter.wifiChannel, phyRateApplied, transmitter.repeat() ? 1 : 0, transmitter.txRepeats());
+    unsigned int attempts = transmitter.txCount() + transmitter.txFail();
+    float failPercent = attempts > 0 ? 100.0f * transmitter.txFail() / attempts : 0.0f;
+    Serial.printf("SACN Rx %d Sent %d fail %d (%0.03f%%) ch %u rate %u repeat %d rep %u\n", SACNRxCount, transmitter.txCount(), transmitter.txFail(), failPercent, transmitter.wifiChannel, phyRateApplied, transmitter.repeat() ? 1 : 0, transmitter.txRepeats());
     last_status = millis();
   }
 }

@@ -9,7 +9,6 @@
 */
 
 #include "DMXNow_Transmitter.h"
-#include <esp_task_wdt.h>
 
 #include "WiFi.h"
 #include "esp_wifi.h"
@@ -18,7 +17,6 @@
  * Static members
  */
 unsigned char DMXNow_Transmitter::wifiChannel = 1;
-// esp_task_wdt_user_handle_t DMXNow_Transmitter::wdt_handle;
 void (*DMXNow_Transmitter::_transmitCallback)() = nullptr;
 DMXNow_Transmitter::ESP_NOW_Broadcast_Peer_Class* DMXNow_Transmitter::_peer = nullptr;
 
@@ -104,7 +102,7 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
   xTaskCreatePinnedToCore(
     _startDMXTransmitThread, /* Function to implement the task */
     "DMX Transmit Thread",   /* Name of the task */
-    10000,                   /* Stack size in words */
+    10000,                   /* Stack size in bytes */
     this,                    /* Task input parameter */
     0,                       /* Priority of the task */
     &_dmxTransmitTask,       /* Task handle. */

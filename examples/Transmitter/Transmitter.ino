@@ -2,7 +2,7 @@
 // Example code: use, copy and change it freely, no conditions (see examples/LICENSE).
 
 /*
- * DMXNow transmitter example: fade DMX channel 1 of universe 1 up and down, on WiFi channel 11.
+ * DMXNow transmitter example: fade DMX channel 1 of universe 1 up and down, on WiFi channel 1.
  *
  * Every change is sent at once; the transmitter also repeats the universe every 250 ms when
  * nothing changes. For a real transmitter (sACN over Ethernet in, DMXNow out) see
