@@ -36,7 +36,6 @@ SemaphoreHandle_t DMXNow_Receiver::_scanLock = nullptr;
 
 unsigned int DMXNow_Receiver::_rxCount = 0;
 unsigned int DMXNow_Receiver::_rxInvalid = 0;
-unsigned int DMXNow_Receiver::_rxOverruns = 0;
 unsigned int DMXNow_Receiver::_rxSeqErrors = 0;
 unsigned int DMXNow_Receiver::_rxWrongUniverse = 0;
 

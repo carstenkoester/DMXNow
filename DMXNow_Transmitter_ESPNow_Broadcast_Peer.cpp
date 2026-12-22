@@ -4,28 +4,9 @@
 // https://mozilla.org/MPL/2.0/.
 
 #include "DMXNow_Transmitter.h"
-#include <esp_task_wdt.h>
 
 #include "WiFi.h"
 #include "esp_wifi.h"
-
-static void debugDumpPacket(const char* title, const void* data, const unsigned int len) {
-  const unsigned char* buf = (const unsigned char*) data;
-  
-  Serial.printf("%s len %d:", title, len);
-  for (int i=0; i<len; i++) {
-    if (!((i)%32)) {
-      Serial.printf("\n%04x:", i);
-    }
-  
-    if (!((i)%8)) {
-      Serial.printf(" ");
-    }
-
-    Serial.printf(" %02x", buf[i]);
-  }
-  Serial.printf("\n");
-}
 
 DMXNow_Transmitter::ESP_NOW_Broadcast_Peer_Class::ESP_NOW_Broadcast_Peer_Class(uint8_t channel, wifi_interface_t iface, const uint8_t *lmk) : 
   ESP_NOW_Peer(ESP_NOW.BROADCAST_ADDR, channel, iface, lmk)
@@ -61,6 +42,5 @@ bool DMXNow_Transmitter::ESP_NOW_Broadcast_Peer_Class::begin()
 }
 
 bool DMXNow_Transmitter::ESP_NOW_Broadcast_Peer_Class::send_message(const uint8_t* data, size_t len) {
-  // debugDumpPacket("TX PKT", &data, len);
   return (send(data, len));
 }
