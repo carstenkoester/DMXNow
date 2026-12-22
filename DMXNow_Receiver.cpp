@@ -47,8 +47,8 @@ void DMXNow_Receiver::getValues(unsigned int startAddress, unsigned int length, 
   portEXIT_CRITICAL(&_bufferLock);
 }
 
-// ESP-NOW receive callback (WiFi task). The receiver only processes broadcasts, and after the first
-// one only those from the transmitter it locked to.
+// ESP-NOW receive callback (WiFi task). The receiver only processes broadcasts, and once it has
+// locked to a transmitter only those from that one.
 void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
   if (memcmp(info->des_addr, BROADCAST_ADDR, 6) != 0) {
@@ -97,16 +97,24 @@ void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t 
   _expectedSequence = hdr.sequence + 1;
 }
 
-// First broadcast: lock to its sender. While scanning, only to a DMXNow transmitter that sends
-// this universe.
+// Lock to the first DMXNow transmitter that sends this universe. Other ESP-NOW broadcasts and
+// transmitters for other universes are ignored.
 void DMXNow_Receiver::_lockTransmitter(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
+  dmxnow_header_t hdr;
+  dmxnow_check_t check = dmxnow_check_packet(data, len, dmxUniverse, &hdr);
+  if (check == dmxnow_check_t::WRONG_UNIVERSE) {
+    if (_rxWrongUniverse++ == 0) {
+      Serial.printf("Heard a transmitter for universe %u, waiting for universe %u\n", hdr.universe, dmxUniverse);
+    }
+    return;
+  }
+  if (check != dmxnow_check_t::OK) {
+    return;
+  }
+
   if (_scanning) {
     // Stop on the channel the packet came in on (the scan timer may have moved on since).
-    dmxnow_header_t hdr;
-    if (dmxnow_check_packet(data, len, dmxUniverse, &hdr) != dmxnow_check_t::OK) {
-      return;
-    }
     xSemaphoreTake(_scanLock, portMAX_DELAY);
     _scanning = false;
     esp_timer_stop(_scanTimer);
