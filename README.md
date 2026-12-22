@@ -13,8 +13,8 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
 ## What's in this library
 
 - `DMXNow_Receiver`: receives one universe, keeps a 512-slot DMX buffer, locks onto the first
-  transmitter it hears. Reception counters (packets, invalid, sequence gaps, wrong universe) and
-  the RSSI of the last packet (`rssi()`). It uses the WiFi driver and ESP-NOW directly, without
+  transmitter it hears that sends this universe. Reception counters (packets, invalid, sequence
+  gaps, wrong universe) and the RSSI of the last packet (`rssi()`). It uses the WiFi driver and ESP-NOW directly, without
   Arduino's WiFi and ESP_NOW libraries: no IP stack is linked in, which leaves ~200 KB more room
   for the sketch (as long as the sketch itself does not use WiFi).
 - `DMXNow_Transmitter`: sends one universe. Every change is sent at once (`setValue` /
