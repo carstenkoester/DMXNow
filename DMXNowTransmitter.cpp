@@ -4,11 +4,11 @@
 // https://mozilla.org/MPL/2.0/.
 
 /*
-  DMXNow_Transmitter.cpp - Library for transmitting DMX using ESP32 ESP-Now
+  DMXNowTransmitter.cpp - Library for transmitting DMX using ESP32 ESP-Now
   Carsten Koester, carsten@ckoester.net, Apr-2025.
 */
 
-#include "DMXNow_Transmitter.h"
+#include "DMXNowTransmitter.h"
 
 #include "WiFi.h"
 #include "esp_wifi.h"
@@ -16,22 +16,22 @@
 /*
  * Static members
  */
-unsigned char DMXNow_Transmitter::wifiChannel = 1;
-void (*DMXNow_Transmitter::_transmitCallback)() = nullptr;
-DMXNow_Transmitter::ESP_NOW_Broadcast_Peer_Class* DMXNow_Transmitter::_peer = nullptr;
+unsigned char DMXNowTransmitter::wifiChannel = 1;
+void (*DMXNowTransmitter::_transmitCallback)() = nullptr;
+DMXNowTransmitter::BroadcastPeer* DMXNowTransmitter::_peer = nullptr;
 
-unsigned int DMXNow_Transmitter::_txCount = 0;
-unsigned int DMXNow_Transmitter::_txFail = 0;
-unsigned long DMXNow_Transmitter::_txMillis;
+unsigned int DMXNowTransmitter::_txCount = 0;
+unsigned int DMXNowTransmitter::_txFail = 0;
+unsigned long DMXNowTransmitter::_txMillis;
 
 
-DMXNow_Transmitter::DMXNow_Transmitter()
+DMXNowTransmitter::DMXNowTransmitter()
   : dmxNowPacket{},
     dmxBuffer(&dmxNowPacket.payload[1])   // the DMX slots: payload[0] is the start code
 {
 }
 
-void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transmitCallback)())
+void DMXNowTransmitter::begin(uint8_t channel, uint16_t universe, void (*transmitCallback)())
 {
   uint8_t mac[6];
 
@@ -72,7 +72,7 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
   esp_wifi_set_ps(WIFI_PS_NONE);
 
   // Register the broadcast peer
-  _peer = new ESP_NOW_Broadcast_Peer_Class(wifiChannel, WIFI_IF_STA, NULL);
+  _peer = new BroadcastPeer(wifiChannel, WIFI_IF_STA, NULL);
 
   if (!_peer->begin()) {
     Serial.println("Failed to initialize broadcast peer");
@@ -110,7 +110,7 @@ void DMXNow_Transmitter::begin(uint8_t channel, uint16_t universe, void (*transm
   );
 }
 
-bool DMXNow_Transmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate)
+bool DMXNowTransmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate)
 {
   dmxnow_rate_config.phymode = phymode;
   dmxnow_rate_config.rate = rate;
@@ -121,7 +121,7 @@ bool DMXNow_Transmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rat
   return esp_now_set_peer_rate_config(ESP_NOW.BROADCAST_ADDR, &dmxnow_rate_config) == ESP_OK;
 }
 
-bool DMXNow_Transmitter::setValue(unsigned int address, uint8_t value) {
+bool DMXNowTransmitter::setValue(unsigned int address, uint8_t value) {
   if (!dmxnow_set_slot(dmxBuffer, address, value)) {
     return false;
   }
@@ -129,7 +129,7 @@ bool DMXNow_Transmitter::setValue(unsigned int address, uint8_t value) {
   return true;
 }
 
-bool DMXNow_Transmitter::setValues(unsigned int startAddress, unsigned int length, void* buffer) {
+bool DMXNowTransmitter::setValues(unsigned int startAddress, unsigned int length, void* buffer) {
   if (!dmxnow_set_slots(dmxBuffer, startAddress, length, buffer)) {
     return false;
   }
@@ -137,7 +137,7 @@ bool DMXNow_Transmitter::setValues(unsigned int startAddress, unsigned int lengt
   return true;
 }
 
-void DMXNow_Transmitter::setRepeat(bool enable, uint16_t delayMs)
+void DMXNowTransmitter::setRepeat(bool enable, uint16_t delayMs)
 {
   std::lock_guard<std::mutex> lock(_transmitLock);
   _repeat = enable;
@@ -147,14 +147,14 @@ void DMXNow_Transmitter::setRepeat(bool enable, uint16_t delayMs)
   }
 }
 
-bool DMXNow_Transmitter::_transmit(bool changed)
+bool DMXNowTransmitter::_transmit(bool changed)
 {
   // (Try to) make this thread safe in case both the periodic update and the ad-hoc update occur at the same time
   std::lock_guard<std::mutex> lock(_transmitLock);
   return _send(changed);
 }
 
-void DMXNow_Transmitter::_transmitRepeatIfDue()
+void DMXNowTransmitter::_transmitRepeatIfDue()
 {
   std::lock_guard<std::mutex> lock(_transmitLock);
   if (!_repeatPending || (long)(millis() - _repeatAtMillis) < 0) {
@@ -164,7 +164,7 @@ void DMXNow_Transmitter::_transmitRepeatIfDue()
   _send(false);   // same payload as the change before it: NEW = 0
 }
 
-bool DMXNow_Transmitter::_send(bool changed)
+bool DMXNowTransmitter::_send(bool changed)
 {
   // A change schedules its repeat; any other transmission (the repeat itself, a keepalive)
   // carries the latest payload anyway, so nothing is left to repeat.
@@ -176,7 +176,7 @@ bool DMXNow_Transmitter::_send(bool changed)
   dmxNowPacket.sequence = dmxnow_sequence++;
   dmxNowPacket.flags = dmxnow_tx_flags(changed, &_resetPacketsLeft);
 
-  if (!_peer->send_message((uint8_t*) &dmxNowPacket, DMXNOW_HEADER_SIZE+DMX_BUFSIZE_WITH_START_CODE)) {
+  if (!_peer->sendMessage((uint8_t*) &dmxNowPacket, DMXNOW_HEADER_SIZE+DMX_BUFSIZE_WITH_START_CODE)) {
     _txFail++;
     return(false);
   }
@@ -192,12 +192,12 @@ bool DMXNow_Transmitter::_send(bool changed)
 }
 
 
-void DMXNow_Transmitter::_startDMXTransmitThread(void* _this)
+void DMXNowTransmitter::_startDMXTransmitThread(void* _this)
 {
-  ((DMXNow_Transmitter*)_this)->_dmxTransmitLoop();
+  ((DMXNowTransmitter*)_this)->_dmxTransmitLoop();
 }
 
-void DMXNow_Transmitter::_dmxTransmitLoop()
+void DMXNowTransmitter::_dmxTransmitLoop()
 {
   // Keepalive: resend the current buffer if nothing was sent for 250 ms. Sleep one tick per
   // iteration instead of spinning: the task runs at priority 0 on core 0 and a busy loop
@@ -211,7 +211,7 @@ void DMXNow_Transmitter::_dmxTransmitLoop()
   }
 }
 
-bool DMXNow_Transmitter::setChannel(uint8_t channel)
+bool DMXNowTransmitter::setChannel(uint8_t channel)
 {
   if (channel < 1 || channel > 14) {
     return false;

@@ -9,7 +9,7 @@
 #include <string.h>
 #include <unity.h>
 
-#include "DMXNow_Slots.h"
+#include "DMXNowSlots.h"
 
 // 512 slots with guard bytes on both sides; slot n holds n & 0xff, guards 0xEE.
 static uint8_t mem[4 + DMXNOW_SLOTS + 4];

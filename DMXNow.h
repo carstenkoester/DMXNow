@@ -8,9 +8,9 @@
 
 #include <esp_now.h>
 
-#include "DMXNow_Packet.h"   // Packet layout and checks (no Arduino dependencies)
+#include "DMXNowPacket.h"   // Packet layout and checks (no Arduino dependencies)
 
-// Out-of-the-box settings, shared by the transmitter sketch and by receivers (e.g. dmxGadget),
+// Out-of-the-box settings, shared by the transmitter sketch and by receivers (e.g. DMXGadget),
 // so a transmitter and a receiver with default settings work together.
 #define DMXNOW_DEFAULT_WIFI_CHANNEL     1
 #define DMXNOW_DEFAULT_UNIVERSE         1

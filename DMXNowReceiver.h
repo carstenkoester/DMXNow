@@ -3,12 +3,12 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
 
-#ifndef DMXNow_Receiver_h
-#define DMXNow_Receiver_h
+#ifndef DMXNowReceiver_h
+#define DMXNowReceiver_h
 
 #include "Arduino.h"
 #include "DMXNow.h"
-#include "DMXNow_Slots.h"
+#include "DMXNowSlots.h"
 
 #include <esp_now.h>
 #include <esp_task_wdt.h>
@@ -23,10 +23,10 @@ const uint8_t INVALID_MAC[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 // Uses the WiFi driver and ESP-NOW directly (esp_wifi, esp_now), not Arduino's WiFi and ESP_NOW
 // libraries: a receiver needs no IP stack, and without them the firmware is ~200 KB smaller.
-class DMXNow_Receiver
+class DMXNowReceiver
 {
   public:
-    DMXNow_Receiver();
+    DMXNowReceiver();
 
     // channel 1..13, or 0: scan channels 1..13 (DMXNOW_SCAN_DWELL_MS each, over and over) until a
     // transmitter sending this universe is heard, then stay on its channel (wifiChannel).

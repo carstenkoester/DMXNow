@@ -4,11 +4,11 @@
 // https://mozilla.org/MPL/2.0/.
 
 /*
-  DMXNow_Slots.h - Bounds-checked reads and writes of a 512-slot DMX buffer.
+  DMXNowSlots.h - Bounds-checked reads and writes of a 512-slot DMX buffer.
   Kept free of Arduino dependencies so it can be unit tested natively (test/).
 */
-#ifndef DMXNow_Slots_h
-#define DMXNow_Slots_h
+#ifndef DMXNowSlots_h
+#define DMXNowSlots_h
 
 #include <stdint.h>
 #include <string.h>

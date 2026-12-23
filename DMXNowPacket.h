@@ -4,11 +4,11 @@
 // https://mozilla.org/MPL/2.0/.
 
 /*
-  DMXNow_Packet.h - DMXNow packet layout and receive-side checks (see PROTOCOL.md).
+  DMXNowPacket.h - DMXNow packet layout and receive-side checks (see PROTOCOL.md).
   Kept free of Arduino dependencies so it can be unit tested natively (test/).
 */
-#ifndef DMXNow_Packet_h
-#define DMXNow_Packet_h
+#ifndef DMXNowPacket_h
+#define DMXNowPacket_h
 
 #include <stddef.h>
 #include <stdint.h>

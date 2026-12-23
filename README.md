@@ -12,28 +12,29 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
 
 ## What's in this library
 
-- `DMXNow_Receiver`: receives one universe, keeps a 512-slot DMX buffer, locks onto the first
+- `DMXNowReceiver`: receives one universe, keeps a 512-slot DMX buffer, locks onto the first
   transmitter it hears that sends this universe. Reception counters (packets, invalid, sequence
   gaps, wrong universe) and the RSSI of the last packet (`rssi()`). It uses the WiFi driver and ESP-NOW directly, without
   Arduino's WiFi and ESP_NOW libraries: no IP stack is linked in, which leaves ~200 KB more room
   for the sketch (as long as the sketch itself does not use WiFi).
-- `DMXNow_Transmitter`: sends one universe. Every change is sent at once (`setValue` /
+  Only one receiver object per device: ESP-NOW has a single receive callback.
+- `DMXNowTransmitter`: sends one universe. Every change is sent at once (`setValue` /
   `setValues`), and the universe is repeated every 250 ms when nothing changes. WiFi channel and
   PHY rate can be changed while running.
-- [`DMXNow-Transmitter/`](DMXNow-Transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
+- [`examples/DMXNow-Transmitter/`](examples/DMXNow-Transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
   over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500) or an Olimex
   ESP32-POE-ISO; universe, WiFi channel, PHY rate and an optional static IP address (DHCP
   otherwise) are set over Bluetooth LE. Needs the libraries
   [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (Waveshare only) Ethernet.
 - The packet format ([PROTOCOL.md](PROTOCOL.md)), with the parsing and checks in plain C++
-  (`DMXNow_Packet.h`, native unit tests in `test/`: `pio test -e native`).
+  (`DMXNowPacket.h`, native unit tests in `test/`: `pio test -e native`).
 
 ## Usage
 
 ```cpp
-#include <DMXNow_Receiver.h>
+#include <DMXNowReceiver.h>
 
-DMXNow_Receiver receiver;
+DMXNowReceiver receiver;
 
 void setup() {
   receiver.begin(1, 1, nullptr);    // WiFi channel, universe, optional callback per packet
@@ -45,9 +46,9 @@ void loop() {
 ```
 
 ```cpp
-#include <DMXNow_Transmitter.h>
+#include <DMXNowTransmitter.h>
 
-DMXNow_Transmitter transmitter;
+DMXNowTransmitter transmitter;
 
 void setup() {
   transmitter.begin(1, 1);          // WiFi channel, universe
@@ -62,8 +63,9 @@ The receiver feeds the ESP32 task watchdog with every packet from its transmitte
 core's default watchdog (5 s, then restart) a receiver restarts when its transmitter is gone
 for 5 s. Set the timeout you want with `esp_task_wdt_reconfigure()` (see the Receiver example).
 
-Examples: [`Receiver`](examples/Receiver/Receiver.ino), [`Transmitter`](examples/Transmitter/Transmitter.ino).
-For DMX-controlled props built on DMXNow, see [dmxGadget](https://github.com/carstenkoester/dmxGadget).
+Examples: [`Receiver`](examples/Receiver/Receiver.ino), [`Transmitter`](examples/Transmitter/Transmitter.ino)
+(a minimal one), [`DMXNow-Transmitter`](examples/DMXNow-Transmitter/DMXNow-Transmitter.ino) (the complete one).
+For DMX-controlled props built on DMXNow, see [DMXGadget](https://github.com/carstenkoester/DMXGadget).
 
 ## Installation
 
@@ -82,12 +84,12 @@ number, type, flags, offset, length) and up to 513 bytes of DMX data (start code
 
 ## PHY rate
 
-The transmitter sends at 802.11b 11 Mbps by default (`DMXNow_Transmitter::setPhyRate()` changes
+The transmitter sends at 802.11b 11 Mbps by default (`DMXNowTransmitter::setPhyRate()` changes
 it; call it before or after `begin()`). Receivers accept any rate. Measured on a busy 2.4 GHz
 channel, OFDM rates (802.11g, HT) lost about 2-3% of packets and the 802.11b rates 0-0.7%.
 A full-universe packet takes ~0.51 ms of air at 11 Mbps (HT20 MCS1 SGI: ~0.36 ms).
 
-The bundled transmitter sketch (`DMXNow-Transmitter/`) selects the rate with the BLEConfig item
+The bundled transmitter sketch (`examples/DMXNow-Transmitter/`) selects the rate with the BLEConfig item
 "PHY Rate Index" (default 3). A change applies immediately.
 
 **Recommended:** **3** (11 Mbps) normally. **0-2** trade airtime for robustness: try them when
@@ -137,7 +139,7 @@ stronger signal still, so expect them to get worse with distance before the 802.
 
 ## Repeating changes
 
-ESP-NOW broadcasts are neither acknowledged nor retried. `DMXNow_Transmitter::setRepeat(true)`
+ESP-NOW broadcasts are neither acknowledged nor retried. `DMXNowTransmitter::setRepeat(true)`
 sends every change a second time, `DMXNOW_REPEAT_DELAY_MS` (5 ms) later: a separate transmission
 with its own sequence number and `NEW` = 0, so receivers need nothing special. A receiver that
 lost the first copy to a short disturbance on air still gets the change 5 ms later. If the next
@@ -150,7 +152,7 @@ keepalives are not repeated. Off by default; the transmitter sketch has the BLEC
 
 ## Packet checks
 
-The library's receiver (`dmxnow_check_packet()` in `DMXNow_Packet.h`) discards a packet that
+The library's receiver (`dmxnow_check_packet()` in `DMXNowPacket.h`) discards a packet that
 is shorter than the 16-byte header, does not start with `DmXN`, has another version, a type
 other than 0x00 or reserved flag bits set, has a length of 0 or longer than the bytes
 received, has offset + length beyond 513 (start code + 512 slots), or, at offset 0, a start
@@ -165,8 +167,8 @@ use channel 1 and universe 1 (`DMXNOW_DEFAULT_WIFI_CHANNEL`, `DMXNOW_DEFAULT_UNI
 also find the channel by itself: `begin()` with channel 0 scans channels 1-13 (300 ms each, over
 and over) until it hears a transmitter sending its universe, then stays on that channel
 (`wifiChannel`). A full pass takes about 4 s. The channel found is not stored: the next boot scans
-again. `DMXNow_Transmitter::setChannel()` moves
-a running transmitter to another channel. The bundled transmitter sketch (`DMXNow-Transmitter/`) keeps
+again. `DMXNowTransmitter::setChannel()` moves
+a running transmitter to another channel. The bundled transmitter sketch (`examples/DMXNow-Transmitter/`) keeps
 its channel as a BLEConfig item ("Wifi Channel", configurable for 60 s after boot) and applies a
 change immediately. Pick the channel per venue: on the bench, a nearby device reserving channel
 11 for 31 ms every 102.4 ms (CTS-to-self) delayed ~35% of packets by up to 31 ms; on a quiet
@@ -186,7 +188,9 @@ any project, open source or not. If you distribute changed versions of the libra
 those files stay under the MPL.
 
 The examples in [`examples/`](examples/) are licensed under [0BSD](examples/LICENSE): copy them
-into your own sketches and change them freely, without any conditions.
+into your own sketches and change them freely, without any conditions. The exception is the complete
+transmitter, [`examples/DMXNow-Transmitter/`](examples/DMXNow-Transmitter/): it is under the MPL-2.0,
+like the library.
 
 The protocol specification, [PROTOCOL.md](PROTOCOL.md), is licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

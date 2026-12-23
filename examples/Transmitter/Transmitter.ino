@@ -6,14 +6,14 @@
  *
  * Every change is sent at once; the transmitter also repeats the universe every 250 ms when
  * nothing changes. For a real transmitter (sACN over Ethernet in, DMXNow out) see
- * DMXNow-Transmitter/DMXNow-Transmitter.ino in this library.
+ * the DMXNow-Transmitter example.
  */
-#include <DMXNow_Transmitter.h>
+#include <DMXNowTransmitter.h>
 
 #define WIFI_CHANNEL  DMXNOW_DEFAULT_WIFI_CHANNEL   // 1; receivers: the same, or 0 (scan)
 #define UNIVERSE      DMXNOW_DEFAULT_UNIVERSE       // 1
 
-DMXNow_Transmitter transmitter;
+DMXNowTransmitter transmitter;
 
 void setup() {
   Serial.begin(115200);

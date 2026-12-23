@@ -3,6 +3,9 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
 
+// A complete DMXNow transmitter: sACN (E1.31) over wired Ethernet in, DMXNow out. Needs the libraries
+// BLEConfig and sACN, and for the Waveshare board also Ethernet.
+//
 // Supported boards (wired Ethernet for sACN input, see TransmitterEthernet.h):
 //
 // Waveshare ESP32-S3-ETH (W5500 on SPI). In Arduino IDE, the board should be "ESP32S3 Dev
@@ -39,7 +42,7 @@
 #include "sACN.h"
 
 // WiFi/ESP-Now
-#include "DMXNow_Transmitter.h"
+#include "DMXNowTransmitter.h"
 
 // Runtime configuration over BLE
 #include <BLEConfig.h>
@@ -59,7 +62,7 @@
  * Runtime
  */
 
-DMXNow_Transmitter transmitter;
+DMXNowTransmitter transmitter;
 BLEConfig config;
 // "PHY Rate Index" values. Keep in step with the table in README.md.
 struct phy_rate_t { const char* name; wifi_phy_mode_t mode; wifi_phy_rate_t rate; };
