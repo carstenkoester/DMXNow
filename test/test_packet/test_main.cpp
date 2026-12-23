@@ -167,6 +167,29 @@ void test_sequence_gap() {
   TEST_ASSERT_FALSE(dmxnow_sequence_gap(&h, 4321));
 }
 
+void test_apply_reports_changes() {
+  uint8_t dmx[512] = {0};
+  uint8_t frame[DMXNOW_HEADER_SIZE + 4] = {0};
+  uint8_t* payload = frame + DMXNOW_HEADER_SIZE;
+  dmxnow_header_t hdr = {};
+  hdr.offset = 0;
+  hdr.length = 4;                                        // start code and slots 1..3
+  TEST_ASSERT_FALSE(dmxnow_apply_packet(dmx, frame, &hdr));   // all still 0
+  payload[3] = 7;                                        // slot 3
+  TEST_ASSERT_TRUE(dmxnow_apply_packet(dmx, frame, &hdr));
+  TEST_ASSERT_EQUAL(7, dmx[2]);
+  TEST_ASSERT_FALSE(dmxnow_apply_packet(dmx, frame, &hdr));   // the same packet again
+  hdr.length = 1;                                        // only the start code
+  payload[3] = 8;
+  TEST_ASSERT_FALSE(dmxnow_apply_packet(dmx, frame, &hdr));
+  hdr.offset = 3;                                        // slots 3..6
+  hdr.length = 4;
+  payload[0] = 7;
+  payload[3] = 9;
+  TEST_ASSERT_TRUE(dmxnow_apply_packet(dmx, frame, &hdr));
+  TEST_ASSERT_EQUAL(9, dmx[5]);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_wire_layout);
@@ -182,5 +205,6 @@ int main() {
   RUN_TEST(test_tx_flags_rst_on_first_packets);
   RUN_TEST(test_rst_frame_passes_check);
   RUN_TEST(test_sequence_gap);
+  RUN_TEST(test_apply_reports_changes);
   return UNITY_END();
 }

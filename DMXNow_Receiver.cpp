@@ -23,7 +23,7 @@ unsigned char DMXNow_Receiver::wifiChannel;
 uint16_t DMXNow_Receiver::dmxUniverse;
 
 esp_task_wdt_user_handle_t DMXNow_Receiver::wdt_handle;
-void (*DMXNow_Receiver::_receiveCallback)() = nullptr;
+void (*DMXNow_Receiver::_receiveCallback)(bool changed) = nullptr;
 uint8_t* DMXNow_Receiver::_dmxBuffer = nullptr;
 portMUX_TYPE DMXNow_Receiver::_bufferLock = portMUX_INITIALIZER_UNLOCKED;
 uint8_t DMXNow_Receiver::_xmtr[6];
@@ -84,12 +84,12 @@ void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t 
   }
 
   portENTER_CRITICAL(&_bufferLock);
-  dmxnow_apply_packet(_dmxBuffer, data, &hdr);
+  bool changed = dmxnow_apply_packet(_dmxBuffer, data, &hdr);
   portEXIT_CRITICAL(&_bufferLock);
 
   // Housekeeping: Invoke callback function, reset WDT, increment statistics
   if (_receiveCallback) {
-    _receiveCallback();
+    _receiveCallback(changed);
   }
   esp_task_wdt_reset_user(wdt_handle);
   _rxCount++;
@@ -153,7 +153,7 @@ void DMXNow_Receiver::_scanNextChannel(void *arg)
   xSemaphoreGive(_scanLock);
 }
 
-void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCallback)())
+void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCallback)(bool changed))
 {
   uint32_t esp_now_version;
   uint8_t mac[6];

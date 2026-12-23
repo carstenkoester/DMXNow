@@ -17,10 +17,12 @@
 #define UNIVERSE      DMXNOW_DEFAULT_UNIVERSE       // 1
 
 DMXNow_Receiver receiver;
-volatile bool received = false;
+volatile bool newValues = false;
 
-void onReceive() {         // called for every valid DMXNow packet of our universe
-  received = true;
+void onReceive(bool changed) {   // called for every valid DMXNow packet of our universe
+  if (changed) {
+    newValues = true;
+  }
 }
 
 void setup() {
@@ -33,8 +35,8 @@ void setup() {
 }
 
 void loop() {
-  if (received) {
-    received = false;
+  if (newValues) {
+    newValues = false;
     Serial.printf("DMX 1-4: %3u %3u %3u %3u  (%u packets)\n",
                   receiver.getValue(1), receiver.getValue(2), receiver.getValue(3), receiver.getValue(4),
                   receiver.rxCount());

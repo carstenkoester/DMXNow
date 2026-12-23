@@ -122,8 +122,8 @@ inline dmxnow_check_t dmxnow_check_packet(const uint8_t* data, size_t len, uint1
 
 // Copy the slots of a packet that passed dmxnow_check_packet() into a 512-slot buffer
 // (dmxBuffer[0] = slot 1). Position 0 of the packet's range is the start code, which is
-// not stored; position n is slot n.
-inline void dmxnow_apply_packet(uint8_t* dmxBuffer, const uint8_t* data, const dmxnow_header_t* hdr)
+// not stored; position n is slot n. Returns true if that changed at least one slot.
+inline bool dmxnow_apply_packet(uint8_t* dmxBuffer, const uint8_t* data, const dmxnow_header_t* hdr)
 {
   const uint8_t* src = data + DMXNOW_HEADER_SIZE;
   unsigned int pos = hdr->offset;
@@ -133,9 +133,11 @@ inline void dmxnow_apply_packet(uint8_t* dmxBuffer, const uint8_t* data, const d
     count--;
     pos = 1;
   }
-  if (count > 0) {
-    memcpy(dmxBuffer + pos - 1, src, count);
+  if (count == 0 || memcmp(dmxBuffer + pos - 1, src, count) == 0) {
+    return false;
   }
+  memcpy(dmxBuffer + pos - 1, src, count);
+  return true;
 }
 
 // Transmitter: flags for the next packet. *resetPacketsLeft starts at DMXNOW_RESET_PACKETS
