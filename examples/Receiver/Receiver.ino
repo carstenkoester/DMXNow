@@ -10,13 +10,13 @@
  * 250 ms). setup() sets the watchdog to 20 s: if the transmitter is gone that long, the board
  * restarts and locks onto whichever transmitter it hears next.
  */
-#include <DMXNow_Receiver.h>
+#include <DMXNowReceiver.h>
 #include <esp_task_wdt.h>
 
 #define WIFI_CHANNEL  DMXNOW_DEFAULT_WIFI_CHANNEL   // 1; must match the transmitter
 #define UNIVERSE      DMXNOW_DEFAULT_UNIVERSE       // 1
 
-DMXNow_Receiver receiver;
+DMXNowReceiver receiver;
 volatile bool newValues = false;
 
 void onReceive(bool changed) {   // called for every valid DMXNow packet of our universe

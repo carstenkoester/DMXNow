@@ -3,33 +3,33 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
 
-#ifndef DMXNow_Transmitter_h
-#define DMXNow_Transmitter_h
+#ifndef DMXNowTransmitter_h
+#define DMXNowTransmitter_h
 
 #include <mutex>
 
 #include "Arduino.h"
 #include "DMXNow.h"
-#include "DMXNow_Slots.h"
+#include "DMXNowSlots.h"
 #include "ESP32_NOW.h"
 
 #define DMX_BUFSIZE                   512   // Total number of slots in a DMX universe, excluding start code
 #define DMX_BUFSIZE_WITH_START_CODE   513   // DMX start code plus total number of slots in a DMX universe
 #define DMXNOW_REPEAT_DELAY_MS          5   // Default delay of the repeat of a change (setRepeat)
 
-class DMXNow_Transmitter
+class DMXNowTransmitter
 {
-  class ESP_NOW_Broadcast_Peer_Class : public ESP_NOW_Peer {
+  class BroadcastPeer : public ESP_NOW_Peer {
     public:
-      ESP_NOW_Broadcast_Peer_Class(uint8_t channel, wifi_interface_t iface, const uint8_t *lmk);
-      ~ESP_NOW_Broadcast_Peer_Class();
+      BroadcastPeer(uint8_t channel, wifi_interface_t iface, const uint8_t *lmk);
+      ~BroadcastPeer();
 
       bool begin();
-      bool send_message(const uint8_t* data, size_t len);
+      bool sendMessage(const uint8_t* data, size_t len);
   };
   
   public:
-    DMXNow_Transmitter();
+    DMXNowTransmitter();
 
     void begin(uint8_t channel, uint16_t universe, void (*transmitCallback)() = nullptr);
 
@@ -38,7 +38,7 @@ class DMXNow_Transmitter
     // channel, or if the WiFi driver refuses it.
     bool setChannel(uint8_t channel);
 
-    // DMX addresses are 1..512, as on the receiver (DMXNow_Slots.h). Reads outside that range
+    // DMX addresses are 1..512, as on the receiver (DMXNowSlots.h). Reads outside that range
     // give 0; writes that reach outside it change nothing and return false.
     uint8_t getValue(unsigned int address) const { return dmxnow_get_slot(dmxBuffer, address); };
     void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { dmxnow_get_slots(dmxBuffer, startAddress, length, buffer); };
@@ -73,7 +73,7 @@ class DMXNow_Transmitter
     bool _send(bool changed);             // _transmit() without the lock
     void _transmitRepeatIfDue();
 
-    static ESP_NOW_Broadcast_Peer_Class *_peer;
+    static BroadcastPeer *_peer;
 
     static unsigned int _txCount;         // Number of frames sent
     static unsigned int _txFail;          // Number of send failures

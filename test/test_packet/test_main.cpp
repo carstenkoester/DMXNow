@@ -8,7 +8,7 @@
 #include <string.h>
 #include <unity.h>
 
-#include "DMXNow_Packet.h"
+#include "DMXNowPacket.h"
 
 static uint8_t frame[DMXNOW_HEADER_SIZE + DMXNOW_MAX_PAYLOAD + 8];
 static uint8_t dmx[DMXNOW_DMX_SLOTS + 16];  // 512 slots + guard bytes

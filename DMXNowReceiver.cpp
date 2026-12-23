@@ -4,11 +4,11 @@
 // https://mozilla.org/MPL/2.0/.
 
 /*
-  DMXNow_Receiver.cpp - Library for receiving DMX using ESP32 ESP-Now
+  DMXNowReceiver.cpp - Library for receiving DMX using ESP32 ESP-Now
   Carsten Koester, carsten@ckoester.net, May-2024.
 */
 
-#include "DMXNow_Receiver.h"
+#include "DMXNowReceiver.h"
 #include <esp_task_wdt.h>
 
 #include <esp_event.h>
@@ -19,27 +19,27 @@ static const uint8_t BROADCAST_ADDR[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 /*
  * Static members
  */
-unsigned char DMXNow_Receiver::wifiChannel;
-uint16_t DMXNow_Receiver::dmxUniverse;
+unsigned char DMXNowReceiver::wifiChannel;
+uint16_t DMXNowReceiver::dmxUniverse;
 
-esp_task_wdt_user_handle_t DMXNow_Receiver::wdt_handle;
-void (*DMXNow_Receiver::_receiveCallback)(bool changed) = nullptr;
-uint8_t* DMXNow_Receiver::_dmxBuffer = nullptr;
-portMUX_TYPE DMXNow_Receiver::_bufferLock = portMUX_INITIALIZER_UNLOCKED;
-uint8_t DMXNow_Receiver::_xmtr[6];
-volatile bool DMXNow_Receiver::_haveXmtr = false;
-volatile int DMXNow_Receiver::_rssi = 0;
-uint16_t DMXNow_Receiver::_expectedSequence = 0;
-volatile bool DMXNow_Receiver::_scanning = false;
-esp_timer_handle_t DMXNow_Receiver::_scanTimer = nullptr;
-SemaphoreHandle_t DMXNow_Receiver::_scanLock = nullptr;
+esp_task_wdt_user_handle_t DMXNowReceiver::wdt_handle;
+void (*DMXNowReceiver::_receiveCallback)(bool changed) = nullptr;
+uint8_t* DMXNowReceiver::_dmxBuffer = nullptr;
+portMUX_TYPE DMXNowReceiver::_bufferLock = portMUX_INITIALIZER_UNLOCKED;
+uint8_t DMXNowReceiver::_xmtr[6];
+volatile bool DMXNowReceiver::_haveXmtr = false;
+volatile int DMXNowReceiver::_rssi = 0;
+uint16_t DMXNowReceiver::_expectedSequence = 0;
+volatile bool DMXNowReceiver::_scanning = false;
+esp_timer_handle_t DMXNowReceiver::_scanTimer = nullptr;
+SemaphoreHandle_t DMXNowReceiver::_scanLock = nullptr;
 
-unsigned int DMXNow_Receiver::_rxCount = 0;
-unsigned int DMXNow_Receiver::_rxInvalid = 0;
-unsigned int DMXNow_Receiver::_rxSeqErrors = 0;
-unsigned int DMXNow_Receiver::_rxWrongUniverse = 0;
+unsigned int DMXNowReceiver::_rxCount = 0;
+unsigned int DMXNowReceiver::_rxInvalid = 0;
+unsigned int DMXNowReceiver::_rxSeqErrors = 0;
+unsigned int DMXNowReceiver::_rxWrongUniverse = 0;
 
-void DMXNow_Receiver::getValues(unsigned int startAddress, unsigned int length, void* buffer) const
+void DMXNowReceiver::getValues(unsigned int startAddress, unsigned int length, void* buffer) const
 {
   portENTER_CRITICAL(&_bufferLock);
   dmxnow_get_slots(dmxBuffer, startAddress, length, buffer);
@@ -48,7 +48,7 @@ void DMXNow_Receiver::getValues(unsigned int startAddress, unsigned int length, 
 
 // ESP-NOW receive callback (WiFi task). The receiver only processes broadcasts, and once it has
 // locked to a transmitter only those from that one.
-void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len)
+void DMXNowReceiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
   if (memcmp(info->des_addr, BROADCAST_ADDR, 6) != 0) {
     return;
@@ -62,7 +62,7 @@ void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t 
   }
   _rssi = info->rx_ctrl->rssi;
 
-  // Header, length, range and start code checks live in DMXNow_Packet.h (unit tested).
+  // Header, length, range and start code checks live in DMXNowPacket.h (unit tested).
   dmxnow_header_t hdr;
   dmxnow_check_t check = dmxnow_check_packet(data, len, dmxUniverse, &hdr);
   if (check == dmxnow_check_t::WRONG_UNIVERSE) {
@@ -98,7 +98,7 @@ void DMXNow_Receiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t 
 
 // Lock to the first DMXNow transmitter that sends this universe. Other ESP-NOW broadcasts and
 // transmitters for other universes are ignored.
-void DMXNow_Receiver::_lockTransmitter(const esp_now_recv_info_t *info, const uint8_t *data, int len)
+void DMXNowReceiver::_lockTransmitter(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
   dmxnow_header_t hdr;
   dmxnow_check_t check = dmxnow_check_packet(data, len, dmxUniverse, &hdr);
@@ -127,10 +127,10 @@ void DMXNow_Receiver::_lockTransmitter(const esp_now_recv_info_t *info, const ui
   memcpy(_xmtr, info->src_addr, 6);
   _rssi = info->rx_ctrl->rssi;
   _haveXmtr = true;
-  esp_task_wdt_add_user("DMXNow_Broadcast_Receiver", &wdt_handle);
+  esp_task_wdt_add_user("DMXNowReceiver", &wdt_handle);
 }
 
-void DMXNow_Receiver::_fail(const char* what, esp_err_t err)
+void DMXNowReceiver::_fail(const char* what, esp_err_t err)
 {
   Serial.printf("%s failed: %s\n", what, esp_err_to_name(err));
   Serial.println("Rebooting in 5 seconds...");
@@ -138,12 +138,12 @@ void DMXNow_Receiver::_fail(const char* what, esp_err_t err)
   ESP.restart();
 }
 
-DMXNow_Receiver::DMXNow_Receiver()
+DMXNowReceiver::DMXNowReceiver()
 {
 }
 
 // Scan timer (esp_timer task): move on to the next channel until a transmitter is found.
-void DMXNow_Receiver::_scanNextChannel(void *arg)
+void DMXNowReceiver::_scanNextChannel(void *arg)
 {
   xSemaphoreTake(_scanLock, portMAX_DELAY);
   if (_scanning) {
@@ -153,7 +153,7 @@ void DMXNow_Receiver::_scanNextChannel(void *arg)
   xSemaphoreGive(_scanLock);
 }
 
-void DMXNow_Receiver::begin(uint8_t channel, uint16_t universe, void (*receiveCallback)(bool changed))
+void DMXNowReceiver::begin(uint8_t channel, uint16_t universe, void (*receiveCallback)(bool changed))
 {
   uint32_t esp_now_version;
   uint8_t mac[6];
