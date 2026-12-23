@@ -30,7 +30,10 @@ class DMXNow_Receiver
 
     // channel 1..13, or 0: scan channels 1..13 (DMXNOW_SCAN_DWELL_MS each, over and over) until a
     // transmitter sending this universe is heard, then stay on its channel (wifiChannel).
-    void begin(uint8_t channel, uint16_t universe, void (*receiveCallback)());
+    // receiveCallback (or nullptr) is called for every valid packet of this universe, in the WiFi task:
+    // keep it short. changed: at least one slot has a new value (transmitters also repeat the
+    // universe when nothing changes).
+    void begin(uint8_t channel, uint16_t universe, void (*receiveCallback)(bool changed));
 
     bool scanning() const { return (_scanning); };   // begin() with channel 0, no transmitter found yet
 
@@ -81,7 +84,7 @@ class DMXNow_Receiver
     static unsigned int _rxWrongUniverse; // Number of packets received on a different DMX universe
 
     static esp_task_wdt_user_handle_t wdt_handle;
-    static void (*_receiveCallback)();
+    static void (*_receiveCallback)(bool changed);
 };
 
 #endif
