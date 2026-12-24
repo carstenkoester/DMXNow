@@ -27,7 +27,7 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
   otherwise) are set over Bluetooth LE. Needs the libraries
   [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (Waveshare only) Ethernet.
 - The packet format ([PROTOCOL.md](PROTOCOL.md)), with the parsing and checks in plain C++
-  (`DMXNowPacket.h`, native unit tests in `test/`: `pio test -e native`).
+  (`src/DMXNowPacket.h`, native unit tests in `test/`: `pio test -e native`).
 
 ## Usage
 
@@ -153,7 +153,7 @@ keepalives are not repeated. Off by default; the transmitter sketch has the BLEC
 
 ## Packet checks
 
-The library's receiver (`dmxnow_check_packet()` in `DMXNowPacket.h`) discards a packet that
+The library's receiver (`dmxnow_check_packet()` in `src/DMXNowPacket.h`) discards a packet that
 is shorter than the 16-byte header, does not start with `DmXN`, has another version, a type
 other than 0x00 or reserved flag bits set, has a length of 0 or longer than the bytes
 received, has offset + length beyond 513 (start code + 512 slots), or, at offset 0, a start
@@ -164,7 +164,7 @@ code other than 0x00 (null start code). Packets for other universes are counted,
 
 Transmitter and receivers must use the same WiFi channel (see PROTOCOL.md). Out of the box both
 use channel 1 and universe 1 (`DMXNOW_DEFAULT_WIFI_CHANNEL`, `DMXNOW_DEFAULT_UNIVERSE` in
-`DMXNow.h`), so a transmitter and a receiver with default settings work together. A receiver can
+`src/DMXNow.h`), so a transmitter and a receiver with default settings work together. A receiver can
 also find the channel by itself: `begin()` with channel 0 scans channels 1-13 (300 ms each, over
 and over) until it hears a transmitter sending its universe, then stays on that channel
 (`wifiChannel`). A full pass takes about 4 s. The channel found is not stored: the next boot scans
