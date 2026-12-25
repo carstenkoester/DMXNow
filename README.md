@@ -22,10 +22,13 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
   `setValues`), and the universe is repeated every 250 ms when nothing changes. WiFi channel and
   PHY rate can be changed while running.
 - [`examples/DMXNow-Transmitter/`](examples/DMXNow-Transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
-  over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500) or an Olimex
-  ESP32-POE-ISO; universe, WiFi channel, PHY rate and an optional static IP address (DHCP
+  over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500). It also
+  builds for the Olimex ESP32-POE-ISO, but that board is not suitable: the ESP32 generates its Ethernet
+  clock, which is [unstable while WiFi is
+  used](https://github.com/espressif/esp-idf/blob/master/examples/ethernet/README.md), and its Ethernet link
+  sometimes drops. Universe, WiFi channel, PHY rate and an optional static IP address (DHCP
   otherwise) are set over Bluetooth LE. Needs the libraries
-  [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (Waveshare only) Ethernet.
+  [BLEConfig](https://github.com/carstenkoester/BLEConfig), sACN and (for the Waveshare) Ethernet.
 - The packet format ([PROTOCOL.md](PROTOCOL.md)), with the parsing and checks in plain C++
   (`src/DMXNowPacket.h`, native unit tests in `test/`: `pio test -e native`).
 

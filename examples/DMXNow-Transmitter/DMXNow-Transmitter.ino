@@ -17,7 +17,8 @@
 //
 // Olimex ESP32-POE-ISO (LAN8720 on the ESP32's internal Ethernet MAC). Board "OLIMEX
 // ESP32-PoE-ISO", Partition Scheme "Minimal SPIFFS (1.9MB APP with OTA)" (the sketch nearly fills
-// the default scheme's app partition).
+// the default scheme's app partition). Not recommended: its Ethernet clock comes from the ESP32 and is
+// unstable while WiFi is used, so the Ethernet link sometimes drops (see README.md).
 //
 // Runtime configuration (BLEConfig library): for BLE_CONFIG_SECONDS after boot, and while a client
 // stays connected, the transmitter advertises as "DMXNow-TX-xxxxxx" with these items:
