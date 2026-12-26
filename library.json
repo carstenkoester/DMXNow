@@ -1,6 +1,6 @@
 {
   "name": "DMXNow",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "DMX512 over ESP-NOW: a full universe per packet, transmitter and receiver.",
   "keywords": "dmx, dmx512, esp-now, espnow, wireless, lighting, theater, sacn",
   "repository": {
