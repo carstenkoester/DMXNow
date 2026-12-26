@@ -21,7 +21,8 @@ static const uint8_t BROADCAST_ADDR[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 unsigned char DMXNowReceiver::wifiChannel;
 uint16_t DMXNowReceiver::dmxUniverse;
 
-void (*DMXNowReceiver::_receiveCallback)(bool changed) = nullptr;
+std::function<void(bool changed)> DMXNowReceiver::_receiveCallback = nullptr;
+std::atomic<bool> DMXNowReceiver::_newValues{false};
 uint8_t* DMXNowReceiver::_dmxBuffer = nullptr;
 portMUX_TYPE DMXNowReceiver::_bufferLock = portMUX_INITIALIZER_UNLOCKED;
 uint8_t DMXNowReceiver::_xmtr[6];
@@ -93,6 +94,9 @@ void DMXNowReceiver::_onReceive(const esp_now_recv_info_t *info, const uint8_t *
 
   // Housekeeping: Invoke callback function, increment statistics
   _lastRxMillis = millis();
+  if (changed) {
+    _newValues = true;
+  }
   if (_receiveCallback) {
     _receiveCallback(changed);
   }
@@ -182,15 +186,11 @@ void DMXNowReceiver::_searchTick(void *arg)
   }
 }
 
-bool DMXNowReceiver::begin(uint8_t channel, uint16_t universe, void (*receiveCallback)(bool changed),
-                           std::function<bool()> searchCallback)
+bool DMXNowReceiver::begin(uint8_t channel, uint16_t universe, std::function<bool()> searchCallback)
 {
   if (_searchTimer != nullptr) {
     _stop();   // begin() was called before
   }
-
-  // Callback
-  _receiveCallback = receiveCallback;
 
   // Clear the DMX buffer
   _dmxBuffer = dmxBuffer;
@@ -217,6 +217,7 @@ bool DMXNowReceiver::begin(uint8_t channel, uint16_t universe, void (*receiveCal
     }
     delay(10);
   }
+  _newValues = true;   // the first values are new to the sketch, whatever they are
   return(true);
 }
 

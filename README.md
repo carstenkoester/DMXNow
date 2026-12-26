@@ -40,7 +40,7 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
 DMXNowReceiver receiver;
 
 void setup() {
-  receiver.begin(1, 1, nullptr);    // WiFi channel, universe, optional callback per packet
+  receiver.begin();                 // finds the WiFi channel; universe 1. Or: begin(channel, universe)
 }
 
 void loop() {
@@ -62,6 +62,9 @@ void loop() {
 }
 ```
 
+`hasNewValues()` returns true if a value has changed since the last call. To react to every packet
+at once, set a callback with `onReceive()` before `begin()`.
+
 The receiver's `begin()` waits until it has found a transmitter that sends its universe. An optional
 callback is called meanwhile, and ends the search by returning false. `begin()` then returns false,
 as it does when WiFi does not start.
@@ -74,7 +77,8 @@ that was only out of range, for a minute or for an hour, has values again within
 `isLocked()` is false until it has found one, and `lastRxMillis()` tells when the last packet
 arrived. The library never restarts the board and does not touch the task watchdog.
 
-Examples: [`Receiver`](examples/Receiver/Receiver.ino), [`Transmitter`](examples/Transmitter/Transmitter.ino)
+Examples: [`BasicReceiver`](examples/BasicReceiver/BasicReceiver.ino) (the shortest one),
+[`Receiver`](examples/Receiver/Receiver.ino), [`Transmitter`](examples/Transmitter/Transmitter.ino)
 (a minimal one), [`DMXNow-Transmitter`](examples/DMXNow-Transmitter/DMXNow-Transmitter.ino) (the complete one).
 For DMX-controlled props built on DMXNow, see [DMXGadget](https://github.com/carstenkoester/DMXGadget).
 
