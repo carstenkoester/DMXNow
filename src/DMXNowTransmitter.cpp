@@ -31,7 +31,7 @@ DMXNowTransmitter::DMXNowTransmitter()
 {
 }
 
-void DMXNowTransmitter::begin(uint8_t channel, uint16_t universe, void (*transmitCallback)())
+bool DMXNowTransmitter::begin(uint8_t channel, uint16_t universe, void (*transmitCallback)())
 {
   uint8_t mac[6];
 
@@ -76,9 +76,7 @@ void DMXNowTransmitter::begin(uint8_t channel, uint16_t universe, void (*transmi
 
   if (!_peer->begin()) {
     Serial.println("Failed to initialize broadcast peer");
-    Serial.println("Rebooting in 5 seconds...");
-    delay(5000);
-    ESP.restart();
+    return false;
   }
 
   // Sequence numbers start over: flag the first packets RST so receivers resynchronize
@@ -108,6 +106,7 @@ void DMXNowTransmitter::begin(uint8_t channel, uint16_t universe, void (*transmi
     &_dmxTransmitTask,       /* Task handle. */
     0                        /* Core where the task should run */
   );
+  return true;
 }
 
 bool DMXNowTransmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate)
@@ -122,19 +121,22 @@ bool DMXNowTransmitter::setPhyRate(wifi_phy_mode_t phymode, wifi_phy_rate_t rate
 }
 
 bool DMXNowTransmitter::setValue(unsigned int address, uint8_t value) {
-  if (!dmxnow_set_slot(dmxBuffer, address, value)) {
-    return false;
-  }
-  _transmit(true);
-  return true;
+  return _valuesSet(dmxnow_set_slot(dmxBuffer, address, value));
 }
 
 bool DMXNowTransmitter::setValues(unsigned int startAddress, unsigned int length, void* buffer) {
-  if (!dmxnow_set_slots(dmxBuffer, startAddress, length, buffer)) {
-    return false;
+  return _valuesSet(dmxnow_set_slots(dmxBuffer, startAddress, length, buffer));
+}
+
+// Send changed values, and the first ones in any case: they can be all zero, like the buffer so far,
+// but receivers may still hold other values from before this transmitter (re)started.
+bool DMXNowTransmitter::_valuesSet(bool changed)
+{
+  if (changed || !_haveValues) {
+    _haveValues = true;
+    _transmit(true);
   }
-  _transmit(true);
-  return true;
+  return changed;
 }
 
 void DMXNowTransmitter::setRepeat(bool enable, uint16_t delayMs)
@@ -199,12 +201,12 @@ void DMXNowTransmitter::_startDMXTransmitThread(void* _this)
 
 void DMXNowTransmitter::_dmxTransmitLoop()
 {
-  // Keepalive: resend the current buffer if nothing was sent for 250 ms. Sleep one tick per
+  // Keepalive: once there are values, resend them if nothing was sent for 250 ms. Sleep one tick per
   // iteration instead of spinning: the task runs at priority 0 on core 0 and a busy loop
   // there starves IDLE0 (no idle-task watchdog feed, no light sleep, wasted power).
   while (true) {
     _transmitRepeatIfDue();
-    if (millis() >= _txMillis + 250) {
+    if (_haveValues && millis() >= _txMillis + 250) {
       _transmit(false);
     }
     vTaskDelay(1);

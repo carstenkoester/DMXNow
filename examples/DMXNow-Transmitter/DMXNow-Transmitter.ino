@@ -35,6 +35,10 @@
 //   "Repeat Changes" 0/1, default 0: send each change twice, the second time DMXNOW_REPEAT_DELAY_MS
 //                    later. Recovers changes lost to short disturbances on air; doubles the
 //                    airtime while values change. See README.md.
+//
+// Until the first sACN data arrives, the transmitter sends nothing. When sACN stops, it goes on
+// repeating the last values.
+//
 // Values are stored in flash. A change of the channel, the rate or Repeat Changes applies
 // immediately; the universe, IP address and netmask are used from the next boot.
 
@@ -150,7 +154,10 @@ unsigned long SACNRxCount = 0;
 
 Receiver recv(transmitterUdp);
 
+bool haveSACN = false;   // the current sACN data has been passed on
+
 void receiveSACN() {
+  haveSACN = true;
   SACNRxCount++;
   transmitter.setValues(1, DMX_BUFSIZE, recv.dmx());
 }
@@ -162,6 +169,7 @@ void newSource() {
 
 void timeOut() {
   Serial.println("Timeout!");
+  haveSACN = false;   // the last values are repeated until sACN is back
 }
 
 unsigned long last_status;
@@ -185,7 +193,11 @@ void setup() {
   applyPhyRate(phyRateIndex.value());
   transmitter.setRepeat(repeatChanges.value() != 0);
   Serial.printf("Universe %u (sACN in, DMXNow out)\n", universe.value());
-  transmitter.begin(wifiChannel.value(), universe.value());
+  if (!transmitter.begin(wifiChannel.value(), universe.value())) {
+    Serial.println("Restarting in 5 seconds...");
+    delay(5000);
+    ESP.restart();
+  }
 
   IPAddress ip, mask;
   staticAddress(ip, mask);
@@ -202,7 +214,12 @@ void setup() {
 
 
 void loop() {
-  recv.update();
+  // The sACN library calls receiveSACN() when a value changes, compared with all zeros at the start
+  // and after a timeout. A source that starts with everything at zero has to be passed on too: the
+  // transmitter is silent until it gets its first values, and repeats old ones after a timeout.
+  if (recv.update() && !haveSACN) {
+    receiveSACN();
+  }
 
   config.loop();   // closes the configuration window after BLE_CONFIG_SECONDS
   static unsigned int channelTried = 0;  // don't retry a refused value every loop

@@ -31,7 +31,11 @@ class DMXNowTransmitter
   public:
     DMXNowTransmitter();
 
-    void begin(uint8_t channel, uint16_t universe, void (*transmitCallback)() = nullptr);
+    // Start the radio. Nothing is sent before the first setValue() or setValues(): a transmitter
+    // that has only just started has no values yet, and sending zeros would turn every light off.
+    // From then on, the universe is repeated every 250 ms when nothing changes.
+    // Returns false if ESP-NOW does not start.
+    bool begin(uint8_t channel, uint16_t universe, void (*transmitCallback)() = nullptr);
 
     // Move to another WiFi channel (1-14) after begin(), e.g. after a configuration change.
     // Receivers must be on the same channel. Returns false before begin(), for an invalid
@@ -69,6 +73,7 @@ class DMXNowTransmitter
     static unsigned char wifiChannel;
 
   private:
+    bool _valuesSet(bool changed);        // after setValue(s): send, if there is something to send
     bool _transmit(bool changed);
     bool _send(bool changed);             // _transmit() without the lock
     void _transmitRepeatIfDue();
@@ -84,6 +89,7 @@ class DMXNowTransmitter
     void _dmxTransmitLoop();
     static void _startDMXTransmitThread(void*);
 
+    volatile bool _haveValues = false;    // setValue() or setValues() was called
     uint16_t dmxnow_sequence;
     uint8_t _resetPacketsLeft = 0;        // Packets still to send with the RST flag
     bool _repeat = false;
