@@ -75,7 +75,7 @@ For DMX-controlled props built on DMXNow, see [DMXGadget](https://github.com/car
 - **Arduino IDE**: install DMXNow from the Library Manager. Needs the ESP32 Arduino core 3.3.0 or
   later. The `DMXNow-Transmitter` example also needs BLEConfig and sACN from the Library Manager,
   and Ethernet for boards with a W5500.
-- **PlatformIO**: `lib_deps = https://github.com/carstenkoester/DMXNow.git#1.0.0`, with a platform
+- **PlatformIO**: `lib_deps = carstenkoester/DMXNow@^1.0.0`, with a platform
   that provides the Arduino ESP32 core 3.3+ (for example
   [pioarduino](https://github.com/pioarduino/platform-espressif32)).
 
