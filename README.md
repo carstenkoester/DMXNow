@@ -19,8 +19,8 @@ This library requires Arduino ESP32 board library v3.3.0 or later in order to su
   for the sketch (as long as the sketch itself does not use WiFi).
   Only one receiver object per device: ESP-NOW has a single receive callback.
 - `DMXNowTransmitter`: sends one universe. Every change is sent at once (`setValue` /
-  `setValues`), and the universe is repeated every 250 ms when nothing changes. WiFi channel and
-  PHY rate can be changed while running.
+  `setValues`), and the universe is repeated every 250 ms when nothing changes. It sends nothing
+  before the first values are set. WiFi channel and PHY rate can be changed while running.
 - [`examples/DMXNow-Transmitter/`](examples/DMXNow-Transmitter/): a complete transmitter: sACN (E1.31) from a lighting console
   over Ethernet in, DMXNow out. Runs on a Waveshare ESP32-S3-ETH (W5500). It also
   builds for the Olimex ESP32-POE-ISO, but that board is not suitable: the ESP32 generates its Ethernet
@@ -62,9 +62,17 @@ void loop() {
 }
 ```
 
-The receiver feeds the ESP32 task watchdog with every packet from its transmitter: with the
-core's default watchdog (5 s, then restart) a receiver restarts when its transmitter is gone
-for 5 s. Set the timeout you want with `esp_task_wdt_reconfigure()` (see the Receiver example).
+The receiver's `begin()` waits until it has found a transmitter that sends its universe. An optional
+callback is called meanwhile, and ends the search by returning false. `begin()` then returns false,
+as it does when WiFi does not start.
+
+**When the transmitter is gone**, the last values stay readable, and receiving goes on as soon as it
+is back. After 15 s without data (`setLossTimeout()`, 0 = never), the receiver gives it up and looks
+for a transmitter again, in the background: on all channels if `begin()` got channel 0, otherwise on
+the configured one. The scan keeps returning to the channel the transmitter was on, so a receiver
+that was only out of range, for a minute or for an hour, has values again within about 0.6 s.
+`isLocked()` is false until it has found one, and `lastRxMillis()` tells when the last packet
+arrived. The library never restarts the board and does not touch the task watchdog.
 
 Examples: [`Receiver`](examples/Receiver/Receiver.ino), [`Transmitter`](examples/Transmitter/Transmitter.ino)
 (a minimal one), [`DMXNow-Transmitter`](examples/DMXNow-Transmitter/DMXNow-Transmitter.ino) (the complete one).
@@ -170,8 +178,8 @@ use channel 1 and universe 1 (`DMXNOW_DEFAULT_WIFI_CHANNEL`, `DMXNOW_DEFAULT_UNI
 `src/DMXNow.h`), so a transmitter and a receiver with default settings work together. A receiver can
 also find the channel by itself: `begin()` with channel 0 scans channels 1-13 (300 ms each, over
 and over) until it hears a transmitter sending its universe, then stays on that channel
-(`wifiChannel`). A full pass takes about 4 s. The channel found is not stored: the next boot scans
-again. `DMXNowTransmitter::setChannel()` moves
+(`wifiChannel`) until the transmitter has been gone for 15 s. A full pass takes about 4 s. The channel
+found is not stored: the next boot scans again. `DMXNowTransmitter::setChannel()` moves
 a running transmitter to another channel. The bundled transmitter sketch (`examples/DMXNow-Transmitter/`) keeps
 its channel as a BLEConfig item ("Wifi Channel", configurable for 60 s after boot) and applies a
 change immediately. Pick the channel per venue: on the bench, a nearby device reserving channel
